@@ -28,13 +28,13 @@ test("whole island fits inside the HUD and control safe areas across screen size
     }
   }
   const tiny = fitIsland(320, 240, { top: 128, right: 24, bottom: 128, left: 24 });
-  assert.ok(tiny.zoom > 0.1, "short windows do not collapse the world to a single pixel");
+  assert.ok((b.bottom - b.top) * tiny.zoom >= 48, "short windows retain the reserved world area");
   assert.ok(120 + (b.top - tiny.y) * tiny.zoom >= 0);
   assert.ok(120 + (b.bottom - tiny.y) * tiny.zoom <= 240);
 });
 
 test("fast land checks match terrain distances across the island and shoreline", () => {
-  for (let y = -230; y <= 230; y += 3)
+  for (let y = islandBounds.top; y <= islandBounds.bottom; y += 3)
     for (let x = -400; x <= 400; x += 3)
       assert.equal(land(x, y), islandDistance(x, y) <= islandWidth);
 });
@@ -96,7 +96,7 @@ test("one island contains exactly six accessible house entrances", () => {
         assert.ok(land(x, y), `House ${h.id} foundation stays on land`);
   }
   assert.equal(land(385, 0), false);
-  assert.equal(land(0, 266), false);
+  assert.equal(land(0, 296), false);
   const s = { ...start(), done: houses.map(h => h.id) };
   const before = structuredClone(s);
   step(s, 1);
@@ -104,10 +104,38 @@ test("one island contains exactly six accessible house entrances", () => {
 });
 
 
-test("compact island has a walkable central spawn and smaller shoreline", () => {
+test("vertical island has a walkable central spawn and two enclosed water holes", () => {
   assert.equal(land(-221, 0), false);
   assert.equal(land(221, 0), false);
   assert.equal(land(0, 0), true);
   assert.ok(free(start().x, start().y));
-  for (const x of [-155, 155]) assert.equal(land(x, 0), true);
+  for (const y of [-230, 230]) assert.equal(land(0, y), true);
+  assert.ok(islandBounds.bottom - islandBounds.top > islandBounds.right - islandBounds.left);
+  for (const y of [-140, 140]) {
+    assert.equal(free(0, y), false, "players cannot walk into either hole");
+    assert.ok(islandDistance(0, y) > islandWidth + 12, "shoreline layers leave visible water");
+  }
+  // Flood-fill water: the ocean plus exactly two enclosed components.
+  const water = new Set();
+  for (let y = -340; y <= 340; y += 4)
+    for (let x = -220; x <= 220; x += 4)
+      if (!land(x, y)) water.add(`${x},${y}`);
+  const holes = [];
+  while (water.size) {
+    const first = water.values().next().value;
+    const queue = [first.split(",").map(Number)];
+    water.delete(first);
+    let ocean = false;
+    for (const [x, y] of queue) {
+      if (Math.abs(x) === 220 || Math.abs(y) === 340) ocean = true;
+      for (const [dx, dy] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) {
+        const key = `${x + dx},${y + dy}`;
+        if (water.delete(key)) queue.push([x + dx, y + dy]);
+      }
+    }
+    if (!ocean) holes.push(queue);
+  }
+  assert.equal(holes.length, 2);
+  assert.ok(holes.some(points => points.every(([, y]) => y < 0)));
+  assert.ok(holes.some(points => points.every(([, y]) => y > 0)));
 });

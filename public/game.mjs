@@ -284,8 +284,8 @@ function terrain() {
     );
   // Rasterize the same ribbon used for movement.
   const pixels = [];
-  for (let y = -222; y <= 222; y += 2)
-    for (let x = -400; x <= 400; x += 2)
+  for (let y = Math.floor(islandBounds.top); y <= islandBounds.bottom; y += 2)
+    for (let x = Math.floor(islandBounds.left); x <= islandBounds.right; x += 2)
       pixels.push({ x, y, distance: islandDistance(x, y) });
   for (const [offset, extra, color] of [
     [18, 12, "#16375d"], [12, 10, "#32629c"], [7, 8, "#5c9aca"],
@@ -295,7 +295,8 @@ function terrain() {
       if (p.distance <= islandWidth + extra) box(p.x, p.y + offset, 2, 2, color);
   }
   for (let i = 0; i < 10000; i++) {
-    const x = Math.floor(rnd() * 768 - 384), y = Math.floor(rnd() * 408 - 204);
+    const x = Math.floor(islandBounds.left + rnd() * (islandBounds.right - islandBounds.left));
+    const y = Math.floor(islandBounds.top + rnd() * (islandBounds.bottom - islandBounds.top));
     if (islandDistance(x, y) < islandWidth - 4)
       box(x, y, i % 5 ? 2 : 4, 1, i % 3 ? "#d8edf7" : "#a7cde5");
   }
@@ -380,15 +381,15 @@ const objects = [
   })),
   ...islands.flatMap((p) =>
     [
-      [-65, 6, 0],
-      [65, 6, 0],
-      [-48, 84, 1],
-      [48, 84, 3],
-      [0, -42, 2],
-      [-67, 56, 4],
-      [205, 24, 5],
-      [-205, 24, 5],
-      [98, 75, 0],
+      [-110, -105, 0],
+      [110, -105, 0],
+      [-85, 205, 1],
+      [85, 205, 3],
+      [0, -210, 2],
+      [-65, 65, 4],
+      [35, 260, 5],
+      [-35, -260, 5],
+      [110, 200, 0],
     ].map(([u, v, n]) => ({
       x: p.x + u,
       y: p.y + v,

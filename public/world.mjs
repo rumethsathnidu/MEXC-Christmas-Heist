@@ -1,9 +1,9 @@
 export const islands = [{ name: "Frostfall Island", x: 0, y: 0 }];
-export const worldVersion = "six-houses-v1";
-// A thick figure-eight ribbon: shared by terrain drawing and collision checks.
+export const worldVersion = "six-houses-vertical-v2";
+// A vertical figure-eight ribbon with two water holes, shared by drawing and collision.
 export const islandPath = Array.from({ length: 192 }, (_, i) => {
   const t = i * Math.PI * 2 / 192;
-  return { x: 155 * Math.sin(t), y: 75 * Math.sin(2 * t) };
+  return { x: 110 * Math.sin(2 * t), y: 230 * Math.sin(t) };
 });
 export const islandWidth = 65;
 export function islandDistance(x, y) {
@@ -15,8 +15,8 @@ export function islandDistance(x, y) {
   return Math.sqrt(distance);
 }
 export const houses = [
-  [-125, -40], [0, -40], [125, -40],
-  [-125, 65], [0, 55], [125, 65],
+  [-110, -150], [110, -150], [-55, 5],
+  [55, 5], [-110, 155], [110, 155],
 ].map(([x, y], i) => ({
   id: i + 1, island: 0, x, y,
   door: [x, y], zone: [x, y + 21], gift: [x, y + 7],
@@ -24,8 +24,7 @@ export const houses = [
   phase: ((i + 1) * 137) % 300,
 }));
 export const trees = [
-  [-190, 5], [190, 0], [-65, -100], [65, -100],
-  [-65, 115], [65, 115],
+  [-135, -90], [135, 100], [0, -245], [0, 270],
 ].map(([x, y], i) => ({ x, y, large: i === 0, lit: i === 0 }));
 // Include the shoreline, roof smoke, trees and decorations in the camera fit.
 export const islandBounds = {
