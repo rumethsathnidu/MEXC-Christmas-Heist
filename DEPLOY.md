@@ -1,0 +1,52 @@
+# Cloudflare deployment
+
+Use a **Workers** project with a D1 binding. Deploy from the directory containing `wrangler.jsonc`. Uploading the standalone HTML or just the public folder cannot provide official entries.
+
+## 1. Prepare a database
+
+```sh
+npm ci
+npm run check
+npx wrangler login
+npx wrangler d1 create mexc-christmas-heist
+```
+
+Use the returned database UUID in place of the all-zero `database_id` in `wrangler.jsonc`. Keep the binding name `DB`. If Wrangler offers to create a second config entry, keep the existing binding and replace its ID. For an existing D1 database, use its ID and name instead of creating another one. Use a separate database per campaign or staging environment.
+
+```sh
+npm run db:local
+npm run dev
+```
+
+The local database is separate from production. To exercise live-mode logic locally, put a fresh random test value in an ignored `.dev.vars` file under `RUN_SECRET` and set `CAMPAIGN_ACTIVE="true"` in that file. Restart Wrangler. Never reuse the test key in production. Remove the overrides after testing.
+
+## 2. Stage with entry collection off
+
+Confirm the account, database, Worker name and X post URL before running these commands. They change remote resources.
+
+```sh
+npm run db:remote
+npm run deploy
+npx wrangler secret put RUN_SECRET
+```
+
+Paste a fresh secret from a password manager, or generate one locally with `openssl rand -hex 32`. Store it only as a Worker secret. Its minimum length is 32 characters. The first deployment keeps `CAMPAIGN_ACTIVE` set to the string `"false"`. Check the deployed URL, both X links and `/healthz`. A demo health check returns `{"ok":true,"active":false}` and does not query D1. The active health check also queries the entries table.
+
+## 3. Before enabling prizes
+
+Test a separate staging Worker with its own D1 database and secret in active mode. Check mobile touch input, retry, all 20 gifts, the X composer, downloaded PNG, duplicate handles and interrupted submissions. Monitor Worker CPU, request counts and D1 metrics with realistic traffic. A dry run cannot confirm runtime quotas or peak concurrency.
+
+After approval, change `CAMPAIGN_ACTIVE` in `wrangler.jsonc` to `"true"`, run `npm run check`, then `npm run deploy`. Verify that `/healthz` returns `active: true`. Use the same secret across deployments while runs are active. The optional `CAMPAIGN_POST` Worker variable overrides the project URL. Changing the X post, rotating the secret or closing the campaign interrupts submissions. To close, set the variable back to `"false"` and redeploy after allowing time for players to finish.
+
+## Data and operating limits
+
+- X actions and username ownership are self-reported. Check them before awarding prizes. No X login, automatic social verification or Turnstile is configured.
+- The Worker signs a one-hour run with Web Crypto. The token contains the profile and simulation state. Treat it as private and never log it. Failed runs do not write to D1. Reloading the page loses local progress.
+- The Worker checks the movement log in bounded batches at the end. Each batch uses a separate request. A repeated submission returns the same number for the same run. Unique constraints protect both the normalized handle and the random six-digit number. Replay validation cannot prove human play.
+- The rate-limit binding allows 120 entry API requests per minute per IP per Cloudflare location. Test shared networks before launch. If the namespace ID is already used by another rate limiter in your account, assign an unused ID.
+- Only completed entries are stored. For organizer review use the D1 console query below. Limit access to the database and set a retention period.
+
+```sql
+SELECT handle, name, number, datetime(created / 1000, 'unixepoch') AS completed_utc
+FROM entries ORDER BY created;
+```

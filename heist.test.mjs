@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { houses, start, step, near, phase, player } from "./public/world.mjs";
+
+test("Unicode names, normalization and invalid handles", () => {
+  assert.deepEqual(player(" රුමේත් ", "@Max_01"), {
+    name: "රුමේත්",
+    handle: "max_01",
+  });
+  for (const h of ["", "@@abc", "a b", "😀", "a".repeat(16)])
+    assert.equal(player("Me", h), undefined);
+});
+test("lights stay on for exactly 150 simulation frames, failure and reset", () => {
+  for (const h of houses) {
+    let s = start();
+    [s.x, s.y] = h.zone;
+    assert.equal(near(s), h);
+    s.t = 300 - h.phase;
+    for (let i = 0; i < 150; i++) {
+      assert.ok(phase(s, h) < 150);
+      step(s, 0);
+    }
+
+    const bad = { ...s, t: s.t - 1 };
+    step(bad, 16);
+    assert.ok(bad.failed);
+    step(s, 16);
+    assert.deepEqual(s.done, [h.id]);
+    step(s, 16);
+    assert.equal(s.done.length, 1);
+    assert.equal(start().done.length, 0);
+  }
+});
+
+test("failed delivery keeps the house even when moving out of range", () => {
+  for (const h of houses) {
+    const s = start();
+    s.x = h.x + 16.9;
+    s.y = h.zone[1];
+    s.t = 300 - h.phase;
+    step(s, 17);
+    assert.equal(s.caughtAt, h.id);
+    assert.equal(near(s), h);
+    assert.equal(s.failed, true);
+  }
+});

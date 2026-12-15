@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mexc-christmas-heist",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./public" },
+  "vars": { "CAMPAIGN_ACTIVE": "false" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mexc-christmas-heist",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [
+    { "name": "ENTRY_LIMIT", "namespace_id": "51225", "simple": { "limit": 120, "period": 60 } }
+  ]
+}

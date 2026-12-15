@@ -1,0 +1,92 @@
+{
+  "santa.png": [
+    252,
+    342,
+    "ready",
+    "santa"
+  ],
+  "cabin0.png": [
+    264,
+    252,
+    "ready",
+    "cabin0"
+  ],
+  "cabin1.png": [
+    264,
+    252,
+    "ready",
+    "cabin1"
+  ],
+  "cabin2.png": [
+    264,
+    252,
+    "ready",
+    "cabin2"
+  ],
+  "cabin3.png": [
+    264,
+    252,
+    "ready",
+    "cabin3"
+  ],
+  "cabin4.png": [
+    264,
+    252,
+    "ready",
+    "cabin4"
+  ],
+  "lights.png": [
+    264,
+    252,
+    "ready",
+    "lights"
+  ],
+  "pine.png": [
+    192,
+    264,
+    "ready",
+    "pine"
+  ],
+  "tree.png": [
+    192,
+    264,
+    "ready",
+    "tree"
+  ],
+  "dusk.png": [
+    1536,
+    864,
+    "ready",
+    "dusk"
+  ],
+  "moon.png": [
+    144,
+    144,
+    "ready",
+    "moon"
+  ],
+  "CHRISTMAS.png": [
+    552,
+    78,
+    "ready",
+    "CHRISTMAS"
+  ],
+  "HEIST.png": [
+    312,
+    78,
+    "ready",
+    "HEIST"
+  ],
+  "south.png": [
+    108,
+    138,
+    "ready",
+    "south"
+  ],
+  "north.png": [
+    108,
+    138,
+    "ready",
+    "north"
+  ]
+}
