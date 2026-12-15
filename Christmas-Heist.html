@@ -725,10 +725,13 @@ function player(name, handle) {
   if (typeof name != "string" || typeof handle != "string") return;
   name = name.trim();
   handle = handle.trim().replace(/^@/, "");
+  // ZWJ and ZWNJ are needed for names in scripts such as Sinhala and Persian.
+  // Continue rejecting control characters and other invisible formatting.
+  const visibleName = name.replace(/[\u200c\u200d]/g, "");
   if (
-    name &&
+    visibleName.trim() &&
     [...name].length <= 30 &&
-    !/[\p{Cc}\p{Cf}]/u.test(name) &&
+    !/[\p{Cc}\p{Cf}]/u.test(visibleName) &&
     /^[a-zA-Z0-9_]{1,15}$/.test(handle)
   )
     return { name, handle: handle.toLowerCase() };
@@ -779,6 +782,7 @@ let ctx = canvas.getContext("2d"),
   action = false,
   keys = new Set(),
   clock = 0,
+  countdownBeat = -1,
   last = 0,
   acc = 0,
   log = [],
@@ -1589,12 +1593,11 @@ async function begin() {
     camX = 0;
     camY = s.y;
     clock = performance.now();
+    countdownBeat = -1;
     state = "count";
     playUI();
-    tone(440);
-    tone(440, 0.3, 1);
-    tone(440, 0.3, 2);
-    tone(880, 0.5, 3);
+    // A start request can finish after the player switches away from the tab.
+    if (document.hidden) mapView();
   } catch (e) {
     if (button.isConnected) {
       $("error").textContent = e.message;
@@ -1602,16 +1605,20 @@ async function begin() {
     }
   }
 }
+let resumeState = "play", pausedCountdown = 0;
 function mapView() {
   if (state === "map") {
     clear();
     acc = 0;
     last = performance.now();
-    state = "play";
+    state = resumeState;
+    if (state === "count") clock = last - pausedCountdown;
     playUI();
     return;
   }
-  if (state !== "play") return;
+  if (state !== "play" && state !== "count") return;
+  resumeState = state;
+  pausedCountdown = Math.max(0, performance.now() - clock);
   state = "map";
   clear();
   panel(
@@ -1942,6 +1949,14 @@ function frame(time) {
     if (state === "guide") demo();
   } else {
     const elapsed = time - clock;
+    // Sound follows the displayed countdown, including after a pause.
+    if (state === "count" && elapsed < 3600) {
+      const beat = Math.floor(elapsed / 1000);
+      if (beat !== countdownBeat) {
+        countdownBeat = beat;
+        tone(beat === 3 ? 880 : 440, beat === 3 ? 0.5 : 0.3);
+      }
+    }
     if (state === "count" && elapsed >= 3600) {
       state = "play";
       acc = 0;
@@ -2008,7 +2023,7 @@ addEventListener("blur", clear);
 addEventListener("visibilitychange", () => {
   if (document.hidden) {
     clear();
-    if (state === "play") mapView();
+    if (state === "play" || state === "count") mapView();
     audio?.suspend();
   } else {
     last = performance.now();

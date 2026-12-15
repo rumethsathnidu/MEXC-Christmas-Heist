@@ -108,6 +108,10 @@ test("Unicode names, normalization and invalid handles", () => {
   });
   for (const h of ["", "@@abc", "a b", "😀", "a".repeat(16)])
     assert.equal(player("Me", h), undefined);
+  for (const name of ["ශ්‍රියා", "علی‌رضا"])
+    assert.deepEqual(player(name, "South"), { name, handle: "south" });
+  for (const name of ["\u200d", " \u200c ", "A\u202eB", "A\u200bB", "A\nB"])
+    assert.equal(player(name, "South"), undefined);
 });
 test("lights stay on for exactly 150 simulation frames, failure and reset", () => {
   for (const h of houses) {

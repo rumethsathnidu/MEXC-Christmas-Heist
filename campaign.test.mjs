@@ -56,7 +56,8 @@ test(`${format}: campaign, responsive layouts, controls and submission`, async (
         assert.match(this.src, /^data:image\/png;base64,/);
       }
     },
-    performance: { now: () => 100 },
+    clockTime: 100,
+    performance: { now: () => env.clockTime },
     viewPadding: { paddingTop: "106px", paddingRight: "24px", paddingBottom: "212px", paddingLeft: "24px" },
     getComputedStyle: () => env.viewPadding,
     assert,
@@ -142,6 +143,22 @@ test(`${format}: campaign, responsive layouts, controls and submission`, async (
  $("gate").onsubmit({preventDefault(){}})
  await $("start").onclick()
  assert.equal(state,"count")
+ clockTime=1100
+ document.hidden=true
+ visibilitychange()
+ assert.equal(state,"map","hiding the tab pauses the countdown")
+ const pausedTime=s.t
+ frame(10100)
+ assert.equal(s.t,pausedTime,"a hidden countdown cannot advance the simulation")
+ clockTime=10100
+ document.hidden=false
+ visibilitychange()
+ assert.equal(state,"map","returning to the tab requires an explicit resume")
+ $("resume").onclick()
+ assert.equal(state,"count")
+ assert.equal(clockTime-clock,1000,"resume preserves the remaining countdown")
+ clockTime=100
+ clock=100
  const spawnX=s.x
  for(const [width,height,insets] of [
   [390,740,[106,24,212,24]],
@@ -295,6 +312,13 @@ test(`${format}: campaign, responsive layouts, controls and submission`, async (
  assert.equal(s.layout,"vertical")
  assert.equal(village.layout,"vertical")
  assert.equal(s.done.length,0)
+ document.hidden=true
+ await begin()
+ assert.equal(state,"map","a mission started in a hidden tab waits for resume")
+ document.hidden=false
+ visibilitychange()
+ $("resume").onclick()
+ assert.equal(state,"count")
  })()`,
     env,
   );

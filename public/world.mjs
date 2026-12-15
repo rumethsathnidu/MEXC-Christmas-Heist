@@ -132,10 +132,13 @@ export function player(name, handle) {
   if (typeof name != "string" || typeof handle != "string") return;
   name = name.trim();
   handle = handle.trim().replace(/^@/, "");
+  // ZWJ and ZWNJ are needed for names in scripts such as Sinhala and Persian.
+  // Continue rejecting control characters and other invisible formatting.
+  const visibleName = name.replace(/[\u200c\u200d]/g, "");
   if (
-    name &&
+    visibleName.trim() &&
     [...name].length <= 30 &&
-    !/[\p{Cc}\p{Cf}]/u.test(name) &&
+    !/[\p{Cc}\p{Cf}]/u.test(visibleName) &&
     /^[a-zA-Z0-9_]{1,15}$/.test(handle)
   )
     return { name, handle: handle.toLowerCase() };
