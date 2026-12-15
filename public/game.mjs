@@ -470,7 +470,7 @@ function world() {
             : state === "caught"
               ? 6
               : 0),
-        24,
+        30,
         state === "won" || state === "caught" ? 1 : dir,
         moving,
       ),
