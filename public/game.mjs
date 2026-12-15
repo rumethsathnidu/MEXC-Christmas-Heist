@@ -1,7 +1,9 @@
 import {
   houses,
   islands,
-  islandRadius,
+  islandPath,
+  islandWidth,
+  islandDistance,
   trees,
   start,
   step,
@@ -273,48 +275,42 @@ function terrain() {
       1,
       i % 3 ? "#144379" : "#23558e",
     );
-  // Layered, stepped coastline and shaded ice shelves, all on the pixel grid.
+  // Rasterize the same ribbon used for movement; both lagoons stay open water.
+  const pixels = [];
+  for (let y = -222; y <= 222; y += 2)
+    for (let x = -400; x <= 400; x += 2)
+      pixels.push({ x, y, distance: islandDistance(x, y) });
   for (const [offset, extra, color] of [
     [18, 12, "#16375d"], [12, 10, "#32629c"], [7, 8, "#5c9aca"],
-    [3, 6, "#a5e6ee"], [0, 3, "#f0ffff"], [-2, 0, "#c0dff1"],
+    [3, 6, "#a5e6ee"], [0, 3, "#f0ffff"], [0, 0, "#c0dff1"],
   ]) {
-    for (let y = -265; y <= 265; y += 2) {
-      const width = Math.floor((islandRadius.x + extra) * Math.sqrt(1 - (y / 266) ** 2) / 2) * 2;
-      box(-width, y + offset, width * 2, 2, color);
-    }
+    for (const p of pixels)
+      if (p.distance <= islandWidth + extra) box(p.x, p.y + offset, 2, 2, color);
   }
-  for (let i = 0; i < 6500; i++) {
-    const x = Math.floor(rnd() * 680 - 340), y = Math.floor(rnd() * 530 - 265);
-    if ((x / 336) ** 2 + (y / 260) ** 2 < 1)
+  for (let i = 0; i < 10000; i++) {
+    const x = Math.floor(rnd() * 768 - 384), y = Math.floor(rnd() * 408 - 204);
+    if (islandDistance(x, y) < islandWidth - 4)
       box(x, y, i % 5 ? 2 : 4, 1, i % 3 ? "#d8edf7" : "#a7cde5");
   }
-  // Each doorstep joins the central plaza via a continuous cobbled lane.
+  // Follow the infinity loop rather than cutting paths across the lagoons.
+  for (const p of pixels) {
+    if (p.distance < 13) box(p.x, p.y, 2, 2, "#9bbad4");
+    if (p.distance < 10) box(p.x, p.y, 2, 2, "#c5d5df");
+  }
+  for (const p of islandPath) {
+    box(p.x - 3, p.y, 6, 2, "#a9bfce");
+    box(p.x - 3, p.y, 5, 1, "#e9f2f4");
+  }
   for (const h of houses) {
-    const end = h.zone[1];
-    const length = Math.hypot(h.x, end - 48);
-    for (let d = 0; d <= length; d += 3) {
-      const x = h.x * d / length, y = 48 + (end - 48) * d / length;
-      box(x - 14, y - 12, 28, 24, "#9bbad4");
-      box(x - 11, y - 10, 22, 20, "#c5d5df");
-    }
-    for (let d = 12; d < length; d += 9) {
-      const x = h.x * d / length, y = 48 + (end - 48) * d / length;
-      for (const side of [-6, 3]) {
-        box(x + side, y, 6, 3, "#a9bfce");
-        box(x + side, y, 5, 1, "#e9f2f4");
-      }
+    for (let y = h.y + 3; y < h.zone[1] + 10; y += 4) {
+      box(h.x - 10, y, 20, 4, "#c5d5df");
+      box(h.x - 8, y, 6, 1, "#e9f2f4");
+      box(h.x + 2, y + 2, 6, 1, "#a9bfce");
     }
   }
-  for (let y = -22; y < 70; y += 4) {
-    const width = Math.floor(58 * Math.sqrt(1 - ((y - 24) / 48) ** 2));
-    box(-width, y, width * 2, 4, "#c7dce7");
-    for (let x = -width + 3; x < width - 5; x += 10)
-      box(x + (y % 8 ? 3 : 0), y, 7, 1, "#a7c5d9");
-  }
-  for (let i = 0; i < 100; i++) {
-    const angle = rnd() * Math.PI * 2;
-    const x = Math.cos(angle) * 335, y = Math.sin(angle) * 261;
-    box(x, y + 10, 2, 4 + rnd() * 7, "#c8f6ff");
+  for (const p of pixels) {
+    if (p.distance > 62 && p.distance < 64 && rnd() > 0.92)
+      box(p.x, p.y + 7, 2, 4 + Math.floor(rnd() * 5), "#c8f6ff");
   }
   ctx = prev;
   return bg;
@@ -381,11 +377,11 @@ const objects = [
       [65, 6, 0],
       [-48, 84, 1],
       [48, 84, 3],
-      [0, -226, 2],
+      [0, -42, 2],
       [-67, 56, 4],
-      [302, -12, 5],
-      [-302, -12, 5],
-      [174, 56, 0],
+      [370, 24, 5],
+      [-370, 24, 5],
+      [98, 75, 0],
     ].map(([u, v, n]) => ({
       x: p.x + u,
       y: p.y + v,
@@ -852,12 +848,12 @@ function mapView() {
   const c = $("atlas").getContext("2d");
   c.scale(3, 3);
   c.imageSmoothingEnabled = false;
-  c.drawImage(ground, 375 * terrainScale, 300 * terrainScale, 750 * terrainScale, 600 * terrainScale, 0, 0, 350, 280);
+  c.drawImage(ground, 300 * terrainScale, 240 * terrainScale, 900 * terrainScale, 720 * terrainScale, 0, 0, 350, 280);
   for (const p of [...houses, s]) {
     c.fillStyle =
       p === s ? "white" : s.done.includes(p.id) ? "#007458" : "#ffc532";
     c.beginPath();
-    c.arc(175 + (p.x * 7) / 15, 140 + (p.y * 7) / 15, p === s ? 6 : 4, 0, 7);
+    c.arc(175 + (p.x * 7) / 18, 140 + (p.y * 7) / 18, p === s ? 6 : 4, 0, 7);
     c.fill();
     c.stroke();
   }

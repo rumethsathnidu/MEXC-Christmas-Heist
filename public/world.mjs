@@ -1,9 +1,21 @@
 export const islands = [{ name: "Frostfall Island", x: 0, y: 0 }];
-export const islandRadius = { x: 340, y: 265 };
+// A thick figure-eight ribbon: shared by terrain drawing and collision checks.
+export const islandPath = Array.from({ length: 192 }, (_, i) => {
+  const t = i * Math.PI * 2 / 192;
+  return { x: 320 * Math.sin(t), y: 140 * Math.sin(2 * t) };
+});
+export const islandWidth = 64;
+export function islandDistance(x, y) {
+  let distance = Infinity;
+  for (const p of islandPath) {
+    const dx = x - p.x, dy = y - p.y;
+    distance = Math.min(distance, dx * dx + dy * dy);
+  }
+  return Math.sqrt(distance);
+}
 export const houses = [
-  [-150, -142], [0, -166], [150, -142],
-  [-220, -12], [220, -12],
-  [-150, 138], [0, 164], [150, 138],
+  [-285, -104], [-150, -104], [150, -104], [285, -104],
+  [-285, 108], [-150, 108], [150, 108], [285, 108],
 ].map(([x, y], i) => ({
   id: i + 1, island: 0, x, y,
   door: [x, y], zone: [x, y + 21], gift: [x, y + 7],
@@ -11,12 +23,11 @@ export const houses = [
   phase: ((i + 1) * 137) % 300,
 }));
 export const trees = [
-  [0, 0], [-264, -90], [264, -90], [-285, 32], [285, 32],
-  [-222, 128], [222, 128], [-82, -202], [82, -202],
-  [-82, 215], [82, 215], [-104, 8], [104, 8],
+  [0, 0], [-350, 0], [350, 0], [-220, -180], [220, -180],
+  [-220, 180], [220, 180], [-80, -70], [80, -70],
 ].map(([x, y], i) => ({ x, y, large: i === 0, lit: i === 0 }));
 export function islandAt(x, y) {
-  return (x / islandRadius.x) ** 2 + (y / islandRadius.y) ** 2 <= 1 ? 0 : -1;
+  return islandDistance(x, y) <= islandWidth ? 0 : -1;
 }
 export function land(x, y) { return islandAt(x, y) === 0; }
 export function free(x, y) {

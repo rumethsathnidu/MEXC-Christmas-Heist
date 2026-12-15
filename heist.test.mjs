@@ -53,11 +53,24 @@ test("one island contains exactly eight accessible house entrances", () => {
   for (const h of houses) {
     assert.ok(free(...h.zone), `Entrance ${h.id} is walkable`);
     assert.equal(free(h.x, h.y - 20), false);
+    const [left, top, right, bottom] = h.bounds;
+    for (const x of [left, right])
+      for (const y of [top, bottom])
+        assert.ok(land(x, y), `House ${h.id} foundation stays on land`);
   }
-  assert.equal(land(341, 0), false);
+  assert.equal(land(385, 0), false);
   assert.equal(land(0, 266), false);
   const s = { ...start(), done: houses.map(h => h.id) };
   const before = structuredClone(s);
   step(s, 1);
   assert.deepEqual(s, before);
+});
+
+
+test("infinity island has two water loops and a walkable center crossing", () => {
+  assert.equal(land(-220, 0), false);
+  assert.equal(land(220, 0), false);
+  assert.equal(land(0, 0), true);
+  assert.ok(free(start().x, start().y));
+  for (const x of [-320, 320]) assert.equal(land(x, 0), true);
 });
