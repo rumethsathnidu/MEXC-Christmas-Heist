@@ -1,81 +1,93 @@
 export const islands = [{ name: "Frostfall Island", x: 0, y: 0 }];
-export const worldVersion = "six-houses-vertical-v2";
-// A vertical figure-eight ribbon with two water holes, shared by drawing and collision.
-export const islandPath = Array.from({ length: 192 }, (_, i) => {
-  const t = i * Math.PI * 2 / 192;
-  return { x: 110 * Math.sin(2 * t), y: 230 * Math.sin(t) };
-});
-export const islandWidth = 65;
-export function islandDistance(x, y) {
-  let distance = Infinity;
-  for (const p of islandPath) {
-    const dx = x - p.x, dy = y - p.y;
-    distance = Math.min(distance, dx * dx + dy * dy);
+export const worldVersion = "six-houses-responsive-v3";
+function createWorld(layout) {
+  // Keep sprites upright while rotating the terrain and placement coordinates.
+  const point = (x, y) => layout === "horizontal" ? { x: y, y: -x } : { x, y };
+  const islandPath = Array.from({ length: 192 }, (_, i) => {
+    const t = i * Math.PI * 2 / 192;
+    return point(110 * Math.sin(2 * t), 230 * Math.sin(t));
+  });
+  const islandWidth = 65;
+  function islandDistance(x, y) {
+    let distance = Infinity;
+    for (const p of islandPath) {
+      const dx = x - p.x, dy = y - p.y;
+      distance = Math.min(distance, dx * dx + dy * dy);
+    }
+    return Math.sqrt(distance);
   }
-  return Math.sqrt(distance);
-}
-export const houses = [
-  [-110, -150], [110, -150], [-55, 5],
-  [55, 5], [-110, 155], [110, 155],
-].map(([x, y], i) => ({
-  id: i + 1, island: 0, x, y,
-  door: [x, y], zone: [x, y + 21], gift: [x, y + 7],
-  bounds: [x - 39, y - 41, x + 39, y + 2],
-  phase: ((i + 1) * 137) % 300,
-}));
-export const trees = [
-  [-135, -90], [135, 100], [0, -245], [0, 270],
-].map(([x, y], i) => ({ x, y, large: i === 0, lit: i === 0 }));
-// Include the shoreline, roof smoke, trees and decorations in the camera fit.
-export const islandBounds = {
-  left: Math.min(...islandPath.map(p => p.x)) - islandWidth - 16,
-  right: Math.max(...islandPath.map(p => p.x)) + islandWidth + 16,
-  top: Math.min(
-    ...islandPath.map(p => p.y - islandWidth - 12),
-    ...houses.map(h => h.y - 128),
-    ...trees.map(t => t.y - (t.large ? 126 : 72)),
-  ),
-  bottom: Math.max(...islandPath.map(p => p.y)) + islandWidth + 32,
-};
-export function fitIsland(width, height, { top = 0, right = 0, bottom = 0, left = 0 } = {}) {
-  const b = islandBounds;
-  // A very short resized window must still leave space for the world itself.
-  const horizontal = Math.min(1, width * 0.8 / Math.max(1, left + right));
-  const vertical = Math.min(1, height * 0.8 / Math.max(1, top + bottom));
-  left *= horizontal;
-  right *= horizontal;
-  top *= vertical;
-  bottom *= vertical;
-  const zoom = Math.min(
-    Math.max(1, width - left - right) / (b.right - b.left),
-    Math.max(1, height - top - bottom) / (b.bottom - b.top),
-  );
-  return {
-    zoom,
-    x: (b.left + b.right) / 2 + (right - left) / (2 * zoom),
-    y: (b.top + b.bottom) / 2 + (bottom - top) / (2 * zoom),
+  const houses = [
+    [-110, -150], [110, -150], [-55, 5],
+    [55, 5], [-110, 155], [110, 155],
+  ].map(([x, y]) => point(x, y)).map(({ x, y }, i) => ({
+    id: i + 1, island: 0, x, y,
+    door: [x, y], zone: [x, y + 21], gift: [x, y + 7],
+    bounds: [x - 39, y - 41, x + 39, y + 2],
+    phase: ((i + 1) * 137) % 300,
+  }));
+  const trees = [
+    [-135, -90], [135, 100], [0, -245], [0, 270],
+  ].map(([x, y]) => point(x, y)).map(({ x, y }, i) => ({ x, y, large: i === 0, lit: i === 0 }));
+  // Include the shoreline, roof smoke, trees and decorations in the camera fit.
+  const islandBounds = {
+    left: Math.min(...islandPath.map(p => p.x)) - islandWidth - 16,
+    right: Math.max(...islandPath.map(p => p.x)) + islandWidth + 16,
+    top: Math.min(
+      ...islandPath.map(p => p.y - islandWidth - 12),
+      ...houses.map(h => h.y - 128),
+      ...trees.map(t => t.y - (t.large ? 126 : 72)),
+    ),
+    bottom: Math.max(
+      ...islandPath.map(p => p.y + islandWidth + 32),
+      ...houses.map(h => h.zone[1] + 25),
+    ),
   };
-}
-export function islandAt(x, y) {
-  // Membership needs only one nearby sample, not the full nearest-point scan.
-  const radiusSquared = islandWidth * islandWidth;
-  for (const p of islandPath) {
-    const dx = x - p.x, dy = y - p.y;
-    if (dx * dx + dy * dy <= radiusSquared) return 0;
+  function fitIsland(width, height, { top = 0, right = 0, bottom = 0, left = 0 } = {}) {
+    const b = islandBounds;
+    // A very short resized window must still leave space for the world itself.
+    const horizontal = Math.min(1, width * 0.8 / Math.max(1, left + right));
+    const vertical = Math.min(1, height * 0.8 / Math.max(1, top + bottom));
+    left *= horizontal;
+    right *= horizontal;
+    top *= vertical;
+    bottom *= vertical;
+    const zoom = Math.min(
+      Math.max(1, width - left - right) / (b.right - b.left),
+      Math.max(1, height - top - bottom) / (b.bottom - b.top),
+    );
+    return {
+      zoom,
+      x: (b.left + b.right) / 2 + (right - left) / (2 * zoom),
+      y: (b.top + b.bottom) / 2 + (bottom - top) / (2 * zoom),
+    };
   }
-  return -1;
+  function islandAt(x, y) {
+    // Membership needs only one nearby sample, not the full nearest-point scan.
+    const radiusSquared = islandWidth * islandWidth;
+    for (const p of islandPath) {
+      const dx = x - p.x, dy = y - p.y;
+      if (dx * dx + dy * dy <= radiusSquared) return 0;
+    }
+    return -1;
+  }
+  function land(x, y) { return islandAt(x, y) === 0; }
+  function free(x, y) {
+    if (!land(x, y)) return false;
+    for (const { bounds: b } of houses)
+      if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return false;
+    for (const p of trees)
+      if (Math.abs(x - p.x) < (p.large ? 22 : 10) && Math.abs(y - p.y) < 9) return false;
+    return true;
+  }
+  return { layout, point, houses, trees, islandPath, islandWidth, islandDistance, islandBounds, fitIsland, islandAt, land, free };
 }
-export function land(x, y) { return islandAt(x, y) === 0; }
-export function free(x, y) {
-  if (!land(x, y)) return false;
-  for (const { bounds: b } of houses)
-    if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return false;
-  for (const p of trees)
-    if (Math.abs(x - p.x) < (p.large ? 22 : 10) && Math.abs(y - p.y) < 9) return false;
-  return true;
-}
-export const start = (seed = 0) => ({
+const worlds = { vertical: createWorld("vertical"), horizontal: createWorld("horizontal") };
+export const getWorld = (layout = "vertical") => worlds[layout];
+export const { houses, trees, islandPath, islandWidth, islandDistance, islandBounds, fitIsland, islandAt, land, free } = worlds.vertical;
+export const layoutForViewport = (width, height) => width > 760 && width > height ? "horizontal" : "vertical";
+export const start = (seed = 0, layout = "vertical") => ({
   seed,
+  layout,
   x: 0,
   y: 0,
   t: 0,
@@ -83,7 +95,7 @@ export const start = (seed = 0) => ({
   failed: false,
 });
 export const near = (s) =>
-  houses.find((h) => Math.hypot(h.x - s.x, h.zone[1] - s.y) <= 17);
+  getWorld(s.layout).houses.find((h) => Math.hypot(h.x - s.x, h.zone[1] - s.y) <= 17);
 export function phase(s, h) {
   const offset = s.seed
     ? (Math.imul(s.seed ^ (s.seed >>> ((h.id % 16) + 1)), h.id * 2654435761) >>>
@@ -93,6 +105,7 @@ export function phase(s, h) {
   return (s.t + h.phase + offset) % 300;
 }
 export function step(s, key) {
+  const { houses, free } = getWorld(s.layout);
   if (s.failed || s.done.length === houses.length) return;
   if (key & 16) {
     const h = near(s);

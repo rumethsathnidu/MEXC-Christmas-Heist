@@ -1,6 +1,41 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { houses, start, step, near, phase, player, islands, land, free, islandDistance, islandWidth, islandBounds, fitIsland } from "./public/world.mjs";
+import { houses, start, step, near, phase, player, islands, land, free, islandDistance, islandWidth, islandBounds, fitIsland, getWorld, layoutForViewport } from "./public/world.mjs";
+
+test("responsive layouts enlarge the island while keeping houses and controls in view", () => {
+  for (const [width, height, padding, oldPadding, layout] of [
+    [390, 740, [98, 24, 172, 24], [106, 24, 212, 24], "vertical"],
+    [440, 800, [98, 24, 172, 24], [106, 24, 212, 24], "vertical"],
+    [1440, 900, [72, 48, 80, 48], [72, 48, 80, 48], "horizontal"],
+    [1024, 768, [72, 39, 172, 39], [72, 39, 212, 39], "horizontal"],
+  ]) {
+    assert.equal(layoutForViewport(width, height), layout);
+    const w = getWorld(layout), b = w.islandBounds;
+    const [top, right, bottom, left] = padding;
+    const view = w.fitIsland(width, height, { top, right, bottom, left });
+    const [ot, or, ob, ol] = oldPadding;
+    const before = fitIsland(width, height, { top: ot, right: or, bottom: ob, left: ol });
+    assert.ok(view.zoom > before.zoom * 1.08, "island is at least 8% larger");
+    assert.ok(width / 2 + (b.left - view.x) * view.zoom >= left - 1e-8);
+    assert.ok(width / 2 + (b.right - view.x) * view.zoom <= width - right + 1e-8);
+    assert.ok(height / 2 + (b.top - view.y) * view.zoom >= top - 1e-8);
+    assert.ok(height / 2 + (b.bottom - view.y) * view.zoom <= height - bottom + 1e-8);
+    for (const h of w.houses) {
+      assert.ok(w.free(...h.zone), `Entrance ${h.id} is walkable in ${layout}`);
+      for (const x of [h.bounds[0], h.bounds[2]])
+        for (const y of [h.bounds[1], h.bounds[3]]) assert.ok(w.land(x, y));
+      assert.ok(h.y - 128 >= b.top && h.zone[1] + 25 <= b.bottom);
+    }
+  }
+  const horizontal = getWorld("horizontal");
+  assert.ok(horizontal.islandBounds.right - horizontal.islandBounds.left > horizontal.islandBounds.bottom - horizontal.islandBounds.top);
+  // The horizontal shoreline is an exact quarter-turn of the vertical shoreline.
+  for (let y = -320; y <= 320; y += 4)
+    for (let x = -200; x <= 200; x += 4)
+      assert.equal(horizontal.land(y, -x), land(x, y));
+  for (const x of [-140, 140]) assert.equal(horizontal.free(x, 0), false);
+  assert.ok(horizontal.free(0, 0));
+});
 
 test("whole island fits inside the HUD and control safe areas across screen sizes", () => {
   const b = islandBounds;

@@ -365,7 +365,7 @@ input:not([type="checkbox"]) {
 }
 @media (max-width: 760px) {
   #hud {
-    padding-top: calc(var(--top) + 90px);
+    padding-top: calc(var(--top) + 82px);
   }
   #place {
     top: calc(var(--top) + 52px);
@@ -387,15 +387,17 @@ input:not([type="checkbox"]) {
 }
 @media (any-pointer: coarse), (max-width: 760px) {
   #hud {
-    padding-bottom: calc(var(--bottom) + 196px);
+    padding-bottom: calc(var(--bottom) + 156px);
   }
   #give,
   #pad {
     display: flex;
   }
   #hint {
-    bottom: calc(var(--bottom) + 132px);
-    font-size: 14px;
+    bottom: calc(var(--bottom) + 120px);
+    min-height: 28px;
+    padding: 4px 8px;
+    font-size: 12px;
     max-width: calc(100% - 2 * var(--edge));
     white-space: normal;
   }

@@ -1,12 +1,17 @@
+import * as testWorld from "./public/world.mjs";
 import { run } from "./route-helper.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-test("two-step X gate, editable post, demo and official entry separation", async () => {
-  const source = readFileSync("Christmas-Heist.html", "utf8")
-    .split('<script type="module">')[1]
-    .split("</script>")[0];
+for (const format of ["standalone", "modules"])
+test(`${format}: campaign, responsive layouts, controls and submission`, async () => {
+  const source = format === "standalone"
+    ? readFileSync("Christmas-Heist.html", "utf8")
+        .split('<script type="module">')[1].split("</script>")[0]
+    : readFileSync("public/game.mjs", "utf8")
+        .replace("import {", "const {")
+        .replace('} from "./world.mjs";', "} = testWorld;");
   const nodes = new Map(),
     storage = new Map();
   const noop = () => {};
@@ -30,6 +35,11 @@ test("two-step X gate, editable post, demo and official entry separation", async
     return nodes.get(id);
   };
   const env = {
+    testWorld,
+    heistCampaign: JSON.parse(readFileSync("campaign.json", "utf8")),
+    heistArt: Object.fromEntries(readdirSync("public/art")
+      .filter(n => n.endsWith(".png"))
+      .map(n => [n.slice(0, -4), "data:image/png;base64,test"])),
     document: { getElementById: get, querySelector: get, createElement: get },
     localStorage: {
       getItem: (key) => storage.get(key),
@@ -113,12 +123,12 @@ test("two-step X gate, editable post, demo and official entry separation", async
   frame(200)
   const screenX=x=>(W/2+x-camX)*width/W
   const screenY=y=>(H/2+y-camY)*height/H
-  assert.ok(screenX(islandBounds.left)>=left-1)
-  assert.ok(screenX(islandBounds.right)<=width-right+1)
-  assert.ok(screenY(islandBounds.top)>=top-1)
-  assert.ok(screenY(islandBounds.bottom)<=height-bottom+1)
+  assert.ok(screenX(village.islandBounds.left)>=left-1)
+  assert.ok(screenX(village.islandBounds.right)<=width-right+1)
+  assert.ok(screenY(village.islandBounds.top)>=top-1)
+  assert.ok(screenY(village.islandBounds.bottom)<=height-bottom+1)
   const camera=[camX,camY]
-  s.x=houses[0].x;frame(220)
+  s.x=village.houses[0].x;frame(220)
   assert.deepEqual([camX,camY],camera,"moving Santa never pans away from the island")
  }
  s.x=spawnX
@@ -175,7 +185,7 @@ test("two-step X gate, editable post, demo and official entry separation", async
  keydown({key:"m"});assert.equal(state,"map")
  assert.equal(keys.size,0)
  $("resume").onclick();assert.equal(state,"play")
- s.x=houses[0].x+16.9;s.y=houses[0].zone[1];s.t=300-houses[0].phase
+ s.x=village.houses[0].x+16.9;s.y=village.houses[0].zone[1];s.t=300-village.houses[0].phase
  keydown({key:"d"});keydown({key:"e"});tick()
  assert.equal(state,"caught")
  fail();assert.match(menu.innerHTML,/house 1/)
@@ -232,6 +242,27 @@ test("two-step X gate, editable post, demo and official entry separation", async
  assert.equal(attempts,2)
  assert.match(menu.innerHTML,/#456789/)
  assert.equal($("winner").textContent,"Winter · @winter")
+ // A new desktop mission selects the horizontal simulation and matching artwork.
+ config.active=false
+ canvas.clientWidth=1440;canvas.clientHeight=900
+ viewPadding={paddingTop:"72px",paddingRight:"48px",paddingBottom:"80px",paddingLeft:"48px"}
+ await begin()
+ assert.equal(s.layout,"horizontal")
+ assert.equal(village.layout,"horizontal")
+ frame(250)
+ const desktopBounds=village.islandBounds
+ assert.ok(desktopBounds.right-desktopBounds.left>desktopBounds.bottom-desktopBounds.top)
+ state="play";mapView();assert.equal(state,"map")
+ const desktopState=JSON.stringify(s)
+ canvas.clientWidth=390;canvas.clientHeight=740;resize();frame(260)
+ assert.equal(JSON.stringify(s),desktopState,"resizing preserves the mission and replay layout")
+ mapView()
+ for(const [key,n] of run(s.seed,s.layout))for(let i=0;i<n;i++){joy=key&15;action=!!(key&16);tick()}
+ assert.equal(state,"won")
+ await begin()
+ assert.equal(s.layout,"vertical")
+ assert.equal(village.layout,"vertical")
+ assert.equal(s.done.length,0)
  })()`,
     env,
   );

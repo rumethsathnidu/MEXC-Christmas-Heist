@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import {
-  houses,
   islands,
   start,
   step,
   near,
   phase,
-  free,
+  getWorld,
 } from "./public/world.mjs";
 // Search a coarse movement grid using four simulation steps per edge.
-export function run(seed) {
-  let s = start(seed),
+export function run(seed, layout = "vertical") {
+  const { houses, free } = getWorld(layout);
+  let s = start(seed, layout),
     log = [];
   function move(k) {
     step(s, k);

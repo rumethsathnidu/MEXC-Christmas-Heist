@@ -1,13 +1,8 @@
 import {
-  houses,
+  getWorld,
+  layoutForViewport,
   worldVersion,
   islands,
-  islandPath,
-  islandWidth,
-  islandDistance,
-  islandBounds,
-  fitIsland,
-  trees,
   start,
   step,
   near,
@@ -15,6 +10,7 @@ import {
   player,
   replayChunks,
 } from "./world.mjs";
+let village = getWorld();
 const $ = (id) => document.getElementById(id),
   canvas = $("scene"),
   menu = $("menu"),
@@ -284,20 +280,20 @@ function terrain() {
     );
   // Rasterize the same ribbon used for movement.
   const pixels = [];
-  for (let y = Math.floor(islandBounds.top); y <= islandBounds.bottom; y += 2)
-    for (let x = Math.floor(islandBounds.left); x <= islandBounds.right; x += 2)
-      pixels.push({ x, y, distance: islandDistance(x, y) });
+  for (let y = Math.floor(village.islandBounds.top); y <= village.islandBounds.bottom; y += 2)
+    for (let x = Math.floor(village.islandBounds.left); x <= village.islandBounds.right; x += 2)
+      pixels.push({ x, y, distance: village.islandDistance(x, y) });
   for (const [offset, extra, color] of [
     [18, 12, "#16375d"], [12, 10, "#32629c"], [7, 8, "#5c9aca"],
     [3, 6, "#a5e6ee"], [0, 3, "#f0ffff"], [0, 0, "#c0dff1"],
   ]) {
     for (const p of pixels)
-      if (p.distance <= islandWidth + extra) box(p.x, p.y + offset, 2, 2, color);
+      if (p.distance <= village.islandWidth + extra) box(p.x, p.y + offset, 2, 2, color);
   }
   for (let i = 0; i < 10000; i++) {
-    const x = Math.floor(islandBounds.left + rnd() * (islandBounds.right - islandBounds.left));
-    const y = Math.floor(islandBounds.top + rnd() * (islandBounds.bottom - islandBounds.top));
-    if (islandDistance(x, y) < islandWidth - 4)
+    const x = Math.floor(village.islandBounds.left + rnd() * (village.islandBounds.right - village.islandBounds.left));
+    const y = Math.floor(village.islandBounds.top + rnd() * (village.islandBounds.bottom - village.islandBounds.top));
+    if (village.islandDistance(x, y) < village.islandWidth - 4)
       box(x, y, i % 5 ? 2 : 4, 1, i % 3 ? "#d8edf7" : "#a7cde5");
   }
   // Follow the island's curved centerline.
@@ -305,11 +301,11 @@ function terrain() {
     if (p.distance < 13) box(p.x, p.y, 2, 2, "#9bbad4");
     if (p.distance < 10) box(p.x, p.y, 2, 2, "#c5d5df");
   }
-  for (const p of islandPath) {
+  for (const p of village.islandPath) {
     box(p.x - 3, p.y, 6, 2, "#a9bfce");
     box(p.x - 3, p.y, 5, 1, "#e9f2f4");
   }
-  for (const h of houses) {
+  for (const h of village.houses) {
     for (let y = h.y + 3; y < h.zone[1] + 10; y += 4) {
       box(h.x - 10, y, 20, 4, "#c5d5df");
       box(h.x - 8, y, 6, 1, "#e9f2f4");
@@ -362,41 +358,47 @@ function prop(x, y, n) {
     oval(x, y - 3, 7, 4, "#e3faff");
   }
 }
-const objects = [
-  ...houses.map((h) => ({
-    ...h,
-    paint: () => cabin(h.x, h.y, h.id % 5, phase(s, h) < 150),
-  })),
-  ...trees.map((t) => ({
-    ...t,
-    paint: () => {
-      draw(t.lit ? "tree" : "pine", t.x, t.y, t.large ? 76 : 48);
-      if (t.lit) {
-        glow(t.x, t.y - (t.large ? 100 : 62), 22, "#3f97ff");
-        draw("mexc-logo-mark-white-dark", t.x, t.y - (t.large ? 94 : 58), 18);
-        gift(t.x - 12, t.y + 3);
-        gift(t.x + 9, t.y + 1, "#e73c55");
-      }
-    },
-  })),
-  ...islands.flatMap((p) =>
-    [
-      [-110, -105, 0],
-      [110, -105, 0],
-      [-85, 205, 1],
-      [85, 205, 3],
-      [0, -210, 2],
-      [-65, 65, 4],
-      [35, 260, 5],
-      [-35, -260, 5],
-      [110, 200, 0],
-    ].map(([u, v, n]) => ({
-      x: p.x + u,
-      y: p.y + v,
-      paint: () => prop(p.x + u, p.y + v, n),
+function makeObjects() {
+  return [
+    ...village.houses.map((h) => ({
+      ...h,
+      paint: () => cabin(h.x, h.y, h.id % 5, phase(s, h) < 150),
     })),
-  ),
-];
+    ...village.trees.map((t) => ({
+      ...t,
+      paint: () => {
+        draw(t.lit ? "tree" : "pine", t.x, t.y, t.large ? 76 : 48);
+        if (t.lit) {
+          glow(t.x, t.y - (t.large ? 100 : 62), 22, "#3f97ff");
+          draw("mexc-logo-mark-white-dark", t.x, t.y - (t.large ? 94 : 58), 18);
+          gift(t.x - 12, t.y + 3);
+          gift(t.x + 9, t.y + 1, "#e73c55");
+        }
+      },
+    })),
+    ...islands.flatMap((p) =>
+      [
+        [-110, -105, 0],
+        [110, -105, 0],
+        [-85, 205, 1],
+        [85, 205, 3],
+        [0, -210, 2],
+        [-65, 65, 4],
+        [35, 260, 5],
+        [-35, -260, 5],
+        [110, 200, 0],
+      ].map(([u, v, n]) => {
+        const { x, y } = village.point(u, v);
+        return {
+          x: p.x + x,
+          y: p.y + y,
+          paint: () => prop(p.x + x, p.y + y, n),
+        };
+      }),
+    ),
+  ];
+}
+let objects = makeObjects();
 // Reuse numbered circles across light cycles and camera movements.
 const markers = new Map();
 function marker(id, on) {
@@ -448,7 +450,7 @@ function world() {
       y = camY - H / 2 + ((i * 79) % H);
     if (Math.sin(now / 400 + i * 17) > 0.96) box(x, y, 3, 1, "white");
   }
-  for (const h of houses) {
+  for (const h of village.houses) {
     const [x, y] = h.zone;
     if (Math.abs(x - camX) > W / 2 + 26 || Math.abs(y - camY) > H / 2 + 26)
       continue;
@@ -470,14 +472,14 @@ function world() {
             : state === "caught"
               ? 6
               : 0),
-        30,
+        (canvas.clientWidth || innerWidth) <= 760 ? 40 : 30,
         state === "won" || state === "caught" ? 1 : dir,
         moving,
       ),
   });
   for (const o of list.sort((a, b) => a.y - b.y)) o.paint();
   for (const id of s.done) {
-    const [x, y] = houses[id - 1].gift;
+    const [x, y] = village.houses[id - 1].gift;
     if (s.t - flash < 24 && id === s.done.at(-1)) {
       const t = (s.t - flash) / 24;
       gift(
@@ -556,7 +558,7 @@ function home() {
     source("CHRISTMAS") +
     '" alt="Christmas"><img class="gold" src="' +
     source("HEIST") +
-    '" alt="Heist"><p>' + houses.length + ' houses. One island. ' + houses.length + ' gifts.<span>Don’t get caught.</span></p></div><button class="primary" id="accept">Accept the mission</button>';
+    '" alt="Heist"><p>' + village.houses.length + ' houses. One island. ' + village.houses.length + ' gifts.<span>Don’t get caught.</span></p></div><button class="primary" id="accept">Accept the mission</button>';
   $("accept").onclick = () => campaign();
 }
 const fields = {
@@ -738,7 +740,7 @@ function register() {
 }
 function guide() {
   state = "guide";
-  panel(`<h1>Your secret mission</h1><p>Explore one snowy island and leave a gift at each of its ${houses.length} houses.</p>
+  panel(`<h1>Your secret mission</h1><p>Explore one snowy island and leave a gift at each of its ${village.houses.length} houses.</p>
  <canvas class="demo" id="example" width="768" height="366"></canvas>
  <p>Stand in the numbered circle. Wait for dark windows and a green ring, then press E or tap GIFT.</p>
  <p>Deliver on red and you’ll start over.</p>
@@ -814,10 +816,12 @@ async function begin() {
   button.disabled = true;
   try {
     let seed = 0;
+    const layout = layoutForViewport(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
     if (config.active) {
       const run = await api("/start", {
         ...profile,
         version: worldVersion,
+        layout,
         follow: confirmed[0],
         repost: confirmed[1],
       });
@@ -831,7 +835,13 @@ async function begin() {
     log = [];
     submission = undefined;
     clear();
-    s = start(seed);
+    s = start(seed, layout);
+    if (village.layout !== layout) {
+      village = getWorld(layout);
+      ground = terrain();
+      objects = makeObjects();
+    }
+    fittedView = undefined;
     dir = 1;
     flash = -100;
     camX = 0;
@@ -868,13 +878,13 @@ function mapView() {
   const c = $("atlas").getContext("2d");
   c.scale(3, 3);
   c.imageSmoothingEnabled = false;
-  const b = islandBounds, mapFit = fitIsland(350, 280, { top: 8, right: 8, bottom: 8, left: 8 });
+  const b = village.islandBounds, mapFit = village.fitIsland(350, 280, { top: 8, right: 8, bottom: 8, left: 8 });
   const mapX = x => 175 + (x - mapFit.x) * mapFit.zoom;
   const mapY = y => 140 + (y - mapFit.y) * mapFit.zoom;
   c.drawImage(ground, (750 + b.left) * terrainScale, (600 + b.top) * terrainScale,
     (b.right - b.left) * terrainScale, (b.bottom - b.top) * terrainScale,
     mapX(b.left), mapY(b.top), (b.right - b.left) * mapFit.zoom, (b.bottom - b.top) * mapFit.zoom);
-  for (const p of [...houses, s]) {
+  for (const p of [...village.houses, s]) {
     c.fillStyle =
       p === s ? "white" : s.done.includes(p.id) ? "#007458" : "#ffc532";
     c.beginPath();
@@ -918,7 +928,7 @@ function tick() {
     tone(784);
     tone(1175, 0.4, 0.12);
   }
-  if (s.done.length === houses.length) {
+  if (s.done.length === village.houses.length) {
     state = "won";
     clock = now;
     clear();
@@ -934,7 +944,7 @@ function fail() {
       s.caughtAt +
       ".</p><p>" +
       s.done.length +
-      ' / ' + houses.length + ' gifts delivered</p><div id="error" class="error"></div><button class="primary" id="start">Try again</button><br><button id="back">Main menu</button>',
+      ' / ' + village.houses.length + ' gifts delivered</p><div id="error" class="error"></div><button class="primary" id="start">Try again</button><br><button id="back">Main menu</button>',
   );
   $("start").onclick = begin;
   $("back").onclick = home;
@@ -994,7 +1004,7 @@ async function victory() {
   log = [];
   token = undefined;
   submission = undefined;
-  panel(`<h1>Heist complete</h1><img width="73" src="${source("santa")}" alt=""><p>${houses.length} gifts delivered. Nobody saw a thing.</p>
+  panel(`<h1>Heist complete</h1><img width="73" src="${source("santa")}" alt=""><p>${village.houses.length} gifts delivered. Nobody saw a thing.</p>
   <small>${config.active ? "Your lucky number" : "Sample lucky number"}</small>
   <strong class="ticket">#${number}</strong>
   ${profile ? '<p id="winner"></p>' : ""}
@@ -1007,7 +1017,7 @@ async function victory() {
   $("save").onclick = card;
   $("share").onclick = () => {
     const text =
-      "I delivered all " + houses.length + " gifts in MEXC Christmas Heist" +
+      "I delivered all " + village.houses.length + " gifts in MEXC Christmas Heist" +
       (config.active ? "! Lucky number #" + number : " demo mode!") +
       " @MEXC_SouthAsia #MEXCChristmasHeist";
     window.open(
@@ -1033,7 +1043,7 @@ function card() {
     ctx.font = "bold 34px monospace";
     ctx.fillStyle = "white";
     ctx.textAlign = "center";
-    ctx.fillText(houses.length + " / " + houses.length + " GIFTS DELIVERED", 640, 355);
+    ctx.fillText(village.houses.length + " / " + village.houses.length + " GIFTS DELIVERED", 640, 355);
     ctx.fillText(
       profile ? profile.name + " · @" + profile.handle : "DEMO RUN",
       640,
@@ -1079,7 +1089,7 @@ function status() {
   const h = near(s),
     on = h && phase(s, h) < 150;
   setLabel("place", nearest.name);
-  setLabel("score", String(s.done.length).padStart(2, "0") + " / " + houses.length);
+  setLabel("score", String(s.done.length).padStart(2, "0") + " / " + village.houses.length);
   setLabel(
     "hint",
     state === "count"
@@ -1091,7 +1101,7 @@ function status() {
             (Math.ceil((150 - (phase(s, h) % 150)) / 5) / 10).toFixed(1) +
             "s"
         : s.t < 145
-          ? houses.length + " houses. Stay unseen."
+          ? village.houses.length + " houses. Stay unseen."
           : "",
   );
   $("hint").style.color =
@@ -1109,7 +1119,7 @@ let fittedView, fitWidth, fitHeight;
 function gameView(width, height) {
   if (!fittedView || width !== fitWidth || height !== fitHeight) {
     const style = getComputedStyle(hud);
-    fittedView = fitIsland(width, height, {
+    fittedView = village.fitIsland(width, height, {
       top: parseFloat(style.paddingTop), right: parseFloat(style.paddingRight),
       bottom: parseFloat(style.paddingBottom), left: parseFloat(style.paddingLeft),
     });
@@ -1220,7 +1230,7 @@ function frame(time) {
             : "The heist begins"
           : state === "caught"
             ? "Caught"
-            : houses.length + " / " + houses.length,
+            : village.houses.length + " / " + village.houses.length,
         W / 2,
         H / 2 - 39,
       );

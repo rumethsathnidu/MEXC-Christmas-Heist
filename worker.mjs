@@ -66,6 +66,9 @@ function randomBelow(limit) {
 async function begin(env, data, post) {
   if (data.version !== worldVersion)
     return error("The village has changed. Reload the game to start a new mission.", 403);
+  const layout = data.layout ?? "vertical";
+  if (layout !== "vertical" && layout !== "horizontal")
+    return error("Invalid village layout.", 400);
   const p = player(data.name, data.handle);
   if (!p || data.follow !== true || data.repost !== true)
     return error("Check your details.", 400);
@@ -82,7 +85,7 @@ async function begin(env, data, post) {
     post,
     id: crypto.randomUUID(),
     time: Date.now(),
-    s: start(seed),
+    s: start(seed, layout),
   };
   return response({ token: await sign(await signingKey(env), run), seed });
 }

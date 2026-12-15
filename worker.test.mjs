@@ -49,6 +49,11 @@ test("outdated clients must reload before starting the changed village", async (
     assert.equal((await call(env, "/start", { ...user, version })).status, 403);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM entries").get().n, 0);
 });
+test("unsupported layouts cannot start signed missions", async (t) => {
+  const { env } = setup(t);
+  for (const layout of ["diagonal", {}, 1])
+    assert.equal((await call(env, "/start", { ...user, layout })).status, 400);
+});
 test("demo and incomplete configurations cannot accept entries", async () => {
   const cfg = await call({}, "/config");
   assert.equal(cfg.active, false);
@@ -120,9 +125,10 @@ test("complete two routes, race duplicate submissions and recover the original n
     let time = now();
     Date.now = () => time;
     const numbers = new Set();
-    for (const handle of ["North", "South"]) {
-      let { token, seed } = await call(env, "/start", { ...user, handle });
-      const parts = [...replayChunks(run(seed))];
+    for (const [handle, layout] of [["North", "vertical"], ["South", "horizontal"]]) {
+      let { token, seed } = await call(env, "/start", { ...user, handle, layout });
+      assert.equal(JSON.parse(atob(token.split(".")[0])).s.layout, layout);
+      const parts = [...replayChunks(run(seed, layout))];
       time += 600000;
       for (const log of parts.slice(0, -1)) {
         const next = await call(env, "/finish", { token, log, more: true });
