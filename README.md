@@ -25,7 +25,7 @@ The check rebuilds the standalone file, runs the tests, and performs an offline 
 
 - Edit `campaign.json` and rebuild the standalone file with `npm run build`. In demo mode, Shift + E on the title screen opens a local editor. Save preview affects only the current browser. Export JSON to replace the project file.
 - The public entry screen intentionally shows only the two participation steps. Publish the approved dates, terms and prizes on the linked X post. The sample values in the settings do not control campaign activation.
-- The standalone file always stays in demo mode. Normal local development keeps the official campaign inactive.
+- The standalone file always stays in demo mode. Local development inherits `CAMPAIGN_ACTIVE` from `wrangler.jsonc`, which currently enables entry collection. Put `CAMPAIGN_ACTIVE="false"` in an ignored `.dev.vars` file for a local demo; active mode also requires a local signing secret and database migrations.
 - The original artwork is preserved in the workspace. The project archive includes ready-to-use game assets. Image generation is unnecessary for deployment.
 
 See [DEPLOY.md](DEPLOY.md) for D1 provisioning, signing keys, rollout and usage checks.

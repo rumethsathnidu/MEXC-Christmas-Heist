@@ -20,6 +20,11 @@ test("two-step X gate, editable post, demo and official entry separation", async
         value: "",
         checked: false,
         focus: noop,
+        captures: new Set(),
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 112, height: 112 }),
+        setPointerCapture(id) { this.captures.add(id); },
+        hasPointerCapture(id) { return this.captures.has(id); },
+        releasePointerCapture(id) { this.captures.delete(id); },
       });
     return nodes.get(id);
   };
@@ -91,6 +96,18 @@ test("two-step X gate, editable post, demo and official entry separation", async
  await $("start").onclick()
  assert.equal(state,"count")
  state="play"
+ pad.onpointerdown({pointerId:1,clientX:100,clientY:56})
+ assert.equal(joy,1)
+ pad.onpointerdown({pointerId:2,clientX:0,clientY:56})
+ assert.equal(joy,1)
+ mapView()
+ assert.equal(pad.hasPointerCapture(1),false)
+ pad.onpointermove({pointerId:1,clientX:100,clientY:56})
+ assert.equal(joy,0)
+ acc=19
+ mapView()
+ assert.equal(acc,0)
+ assert.equal(joy,0)
  keydown({key:"d"});tick();assert.ok(s.x>0)
  keydown({key:"m"});assert.equal(state,"map")
  assert.equal(keys.size,0)
@@ -135,7 +152,6 @@ test("two-step X gate, editable post, demo and official entry separation", async
   assert.equal(JSON.stringify(body.log),JSON.stringify(chunks[part]))
   if(body.more)return {ok:true,json:async()=>({token:"test"+(++part)})}
   assert.equal(part,chunks.length-1)
-  part=0
   if(!attempts++)throw Error("Offline")
   return {ok:true,json:async()=>({number:456789})}
  }
@@ -147,7 +163,9 @@ test("two-step X gate, editable post, demo and official entry separation", async
  assert.equal(state,"won")
  await victory()
  assert.match(menu.innerHTML,/Entry pending/)
- await $("retry").onclick()
+ assert.equal(submission.index,chunks.length-1)
+ await Promise.all([$("retry").onclick(),$("retry").onclick()])
+ assert.equal(attempts,2)
  assert.match(menu.innerHTML,/#456789/)
  assert.equal($("winner").textContent,"Winter · @winter")
  })()`,

@@ -240,7 +240,7 @@ progress {
 }
 .ticket {
   color: #ffdb72;
-  font: 600 36px var(--mono);
+  font: 600 clamp(21px, 6vw, 32px) var(--mono);
 }
 #back {
   background: transparent;
@@ -400,10 +400,6 @@ progress {
     visibility: hidden;
   }
 }
-.mode {
-  font: 600 14px var(--mono);
-  color: #ffdb72;
-}
 .actions {
   display: flex;
   justify-content: center;
@@ -416,25 +412,18 @@ progress {
 }
 textarea {
   background: #08162e;
-  color: var(--muted);
+  color: white;
   width: 100%;
   margin: 4px 0 0;
   padding: 12px;
   border-radius: 8px;
   text-align: left;
-  font: 400 15px/1.5 system-ui;
-}
-textarea {
+  font: 400 16px/1.5 system-ui;
   resize: vertical;
   border: 1px solid var(--line);
-  color: white;
-  font-size: 16px;
 }
 #notice {
   color: #80f5cd;
-}
-.ticket {
-  font-size: clamp(21px, 6vw, 32px);
 }
 .panel:has(#gate) {
   gap: 12px;

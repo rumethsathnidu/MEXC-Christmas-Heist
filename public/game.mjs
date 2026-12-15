@@ -35,6 +35,7 @@ let ctx = canvas.getContext("2d"),
   last = 0,
   acc = 0,
   log = [],
+  submission,
   token,
   profile,
   number,
@@ -533,6 +534,10 @@ function panel(html) {
   menu.innerHTML = '<section class="panel">' + html + "</section>";
 }
 function home() {
+  clear();
+  log = [];
+  token = undefined;
+  submission = undefined;
   confirmed = [false, false];
   profile = null;
   state = "home";
@@ -787,6 +792,9 @@ function clear() {
   joy = 0;
   action = false;
   moving = false;
+  if (stickPointer !== null && pad.hasPointerCapture(stickPointer))
+    pad.releasePointerCapture(stickPointer);
+  stickPointer = null;
   $("pad").firstElementChild.style.transform = "";
 }
 function playUI() {
@@ -813,6 +821,7 @@ async function begin() {
     }
     if (!button.isConnected) return;
     log = [];
+    submission = undefined;
     clear();
     s = start(seed);
     dir = 1;
@@ -835,6 +844,9 @@ async function begin() {
 }
 function mapView() {
   if (state === "map") {
+    clear();
+    acc = 0;
+    last = performance.now();
     state = "play";
     playUI();
     return;
@@ -915,6 +927,7 @@ function fail() {
   $("back").onclick = home;
 }
 async function victory() {
+  if (submission?.pending) return;
   state = "result";
   number = null;
   if (!config.active)
@@ -922,20 +935,26 @@ async function victory() {
   if (profile && config.active) {
     panel("<h2>Checking your mission…</h2>");
     try {
-      const chunks = [...replayChunks(log)];
-      let proof = token;
-      for (let i = 0; i < chunks.length; i++) {
+      submission ??= { chunks: [...replayChunks(log)], index: 0, proof: token };
+      submission.pending = true;
+      const { chunks } = submission;
+      while (submission.index < chunks.length) {
+        const i = submission.index;
         const more = i + 1 < chunks.length;
         const result = await api("/finish", {
-          token: proof,
+          token: submission.proof,
           log: chunks[i],
           more,
         });
         if (more) {
           if (!result.token)
             throw Error("Could not confirm progress. Please retry.");
-          proof = result.token;
-        } else number = result.number;
+          submission.proof = result.token;
+          submission.index++;
+        } else {
+          number = result.number;
+          break;
+        }
       }
       if (!Number.isInteger(number) || number < 100000 || number > 999999)
         throw Error("No number received. Retry to recover your entry.");
@@ -955,10 +974,13 @@ async function victory() {
       $("retry").onclick = victory;
       $("back").onclick = home;
       return;
+    } finally {
+      submission.pending = false;
     }
   }
   log = [];
   token = undefined;
+  submission = undefined;
   panel(`<h1>Heist complete</h1><img width="73" src="${source("santa")}" alt=""><p>8 gifts delivered. Nobody saw a thing.</p>
   <small>${config.active ? "Your lucky number" : "Sample lucky number"}</small>
   <strong class="ticket">#${number}</strong>
@@ -1232,6 +1254,7 @@ addEventListener("visibilitychange", () => {
   }
 });
 const pad = $("pad");
+let stickPointer = null;
 function stick(e) {
   const r = pad.getBoundingClientRect(),
     x = e.clientX - r.left - r.width / 2,
@@ -1244,13 +1267,17 @@ function stick(e) {
     "translate(" + x / l + "px," + y / l + "px)";
 }
 pad.onpointerdown = (e) => {
+  if (state !== "play" || stickPointer !== null) return;
+  stickPointer = e.pointerId;
   pad.setPointerCapture(e.pointerId);
   stick(e);
 };
 pad.onpointermove = (e) => {
-  if (pad.hasPointerCapture(e.pointerId)) stick(e);
+  if (state === "play" && e.pointerId === stickPointer && pad.hasPointerCapture(e.pointerId)) stick(e);
 };
-pad.onlostpointercapture = () => {
+pad.onlostpointercapture = (e) => {
+  if (e.pointerId !== stickPointer) return;
+  stickPointer = null;
   joy = 0;
   pad.firstElementChild.style.transform = "";
 };

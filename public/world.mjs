@@ -27,7 +27,13 @@ export const trees = [
   [-220, 180], [220, 180], [-80, -70], [80, -70],
 ].map(([x, y], i) => ({ x, y, large: i === 0, lit: i === 0 }));
 export function islandAt(x, y) {
-  return islandDistance(x, y) <= islandWidth ? 0 : -1;
+  // Membership needs only one nearby sample, not the full nearest-point scan.
+  const radiusSquared = islandWidth * islandWidth;
+  for (const p of islandPath) {
+    const dx = x - p.x, dy = y - p.y;
+    if (dx * dx + dy * dy <= radiusSquared) return 0;
+  }
+  return -1;
 }
 export function land(x, y) { return islandAt(x, y) === 0; }
 export function free(x, y) {

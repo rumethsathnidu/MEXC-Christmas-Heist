@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { houses, start, step, near, phase, player, islands, land, free } from "./public/world.mjs";
+import { houses, start, step, near, phase, player, islands, land, free, islandDistance, islandWidth } from "./public/world.mjs";
+
+test("fast land checks match terrain distances across the island and shoreline", () => {
+  for (let y = -230; y <= 230; y += 3)
+    for (let x = -400; x <= 400; x += 3)
+      assert.equal(land(x, y), islandDistance(x, y) <= islandWidth);
+});
 
 test("Unicode names, normalization and invalid handles", () => {
   assert.deepEqual(player(" රුමේත් ", "@Max_01"), {

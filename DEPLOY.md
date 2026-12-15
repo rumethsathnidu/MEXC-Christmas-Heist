@@ -11,7 +11,7 @@ npx wrangler login
 npx wrangler d1 create mexc-christmas-heist
 ```
 
-Use the returned database UUID in place of the all-zero `database_id` in `wrangler.jsonc`. Keep the binding name `DB`. If Wrangler offers to create a second config entry, keep the existing binding and replace its ID. For an existing D1 database, use its ID and name instead of creating another one. Use a separate database per campaign or staging environment.
+Set `database_id` in `wrangler.jsonc` to the returned database UUID. The checked-in ID refers to an existing database; confirm it belongs to the intended account before using it. Keep the binding name `DB`. If Wrangler offers to create a second config entry, keep the existing binding and replace its ID. For an existing D1 database, use its ID and name instead of creating another one. Use a separate database per campaign or staging environment.
 
 ```sh
 npm run db:local
@@ -22,7 +22,7 @@ The local database is separate from production. To exercise live-mode logic loca
 
 ## 2. Stage with entry collection off
 
-Confirm the account, database, Worker name and X post URL before running these commands. They change remote resources.
+Confirm the account, database, Worker name and X post URL before running these commands. Set `CAMPAIGN_ACTIVE` to the string `"false"` in `wrangler.jsonc` for staging; the checked-in configuration currently has it enabled. These commands change remote resources.
 
 ```sh
 npm run db:remote
@@ -30,11 +30,11 @@ npm run deploy
 npx wrangler secret put RUN_SECRET
 ```
 
-Paste a fresh secret from a password manager, or generate one locally with `openssl rand -hex 32`. Store it only as a Worker secret. Its minimum length is 32 characters. The first deployment keeps `CAMPAIGN_ACTIVE` set to the string `"false"`. Check the deployed URL, both X links and `/healthz`. A demo health check returns `{"ok":true,"active":false}` and does not query D1. The active health check also queries the entries table.
+Paste a fresh secret from a password manager, or generate one locally with `openssl rand -hex 32`. Store it only as a Worker secret. Its minimum length is 32 characters. Keep `CAMPAIGN_ACTIVE` set to the string `"false"` during staging. Check the deployed URL, both X links and `/healthz`. A demo health check returns `{"ok":true,"active":false}` and does not query D1. The active health check also queries the entries table.
 
 ## 3. Before enabling prizes
 
-Test a separate staging Worker with its own D1 database and secret in active mode. Check mobile touch input, retry, all 20 gifts, the X composer, downloaded PNG, duplicate handles and interrupted submissions. Monitor Worker CPU, request counts and D1 metrics with realistic traffic. A dry run cannot confirm runtime quotas or peak concurrency.
+Test a separate staging Worker with its own D1 database and secret in active mode. Check mobile touch input, retry, all eight gifts, the X composer, downloaded PNG, duplicate handles and interrupted submissions. Monitor Worker CPU, request counts and D1 metrics with realistic traffic. A dry run cannot confirm runtime quotas or peak concurrency.
 
 After approval, change `CAMPAIGN_ACTIVE` in `wrangler.jsonc` to `"true"`, run `npm run check`, then `npm run deploy`. Verify that `/healthz` returns `active: true`. Use the same secret across deployments while runs are active. The optional `CAMPAIGN_POST` Worker variable overrides the project URL. Changing the X post, rotating the secret or closing the campaign interrupts submissions. To close, set the variable back to `"false"` and redeploy after allowing time for players to finish.
 
