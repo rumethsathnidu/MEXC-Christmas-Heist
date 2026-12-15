@@ -9,7 +9,7 @@
     {
       "binding": "DB",
       "database_name": "mexc-christmas-heist",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "8c479955-b44c-4d72-b168-130d1d875221",
       "migrations_dir": "migrations"
     }
   ],
