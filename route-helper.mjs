@@ -18,7 +18,7 @@ export function run(seed) {
     else log.push([k, 1]);
   }
   for (const island of islands)
-    assert.equal(houses.filter((h) => islands[h.island] === island).length, 4);
+    assert.equal(houses.filter((h) => islands[h.island] === island).length, 8);
   for (const h of houses) {
     const q = [{ x: s.x, y: s.y }],
       seen = new Set();
@@ -65,6 +65,6 @@ export function run(seed) {
     while (phase(s, h) < 150) move(0);
     move(16);
   }
-  assert.equal(s.done.length, 20);
+  assert.equal(s.done.length, houses.length);
   return log;
 }

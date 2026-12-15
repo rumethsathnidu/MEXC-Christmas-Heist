@@ -1,83 +1,30 @@
-export const islands = [
-  "Frostfall Village",
-  "Snowpine Island",
-  "Crystal Creek",
-  "Silentwood Village",
-  "Northern Star Island",
-].map((name, i) => ({
-  name,
-  x: [0, -460, 460, -460, 460][i],
-  y: [0, 360, 360, -360, -360][i],
+export const islands = [{ name: "Frostfall Island", x: 0, y: 0 }];
+export const islandRadius = { x: 340, y: 265 };
+export const houses = [
+  [-150, -142], [0, -166], [150, -142],
+  [-220, -12], [220, -12],
+  [-150, 138], [0, 164], [150, 138],
+].map(([x, y], i) => ({
+  id: i + 1, island: 0, x, y,
+  door: [x, y], zone: [x, y + 21], gift: [x, y + 7],
+  bounds: [x - 39, y - 41, x + 39, y + 2],
+  phase: ((i + 1) * 137) % 300,
 }));
-export const houses = islands.flatMap(({ x, y }, i) =>
-  [
-    [-108, -62],
-    [108, -62],
-    [-108, 76],
-    [108, 76],
-  ].map(([dx, dy], j) => {
-    const id = i * 4 + j + 1,
-      X = x + dx,
-      Y = y + dy;
-    return {
-      id,
-      island: i,
-      x: X,
-      y: Y,
-      door: [X, Y],
-      zone: [X, Y + 21],
-      gift: [X, Y + 7],
-      bounds: [X - 39, Y - 41, X + 39, Y + 2],
-      phase: (id * 137) % 300,
-    };
-  }),
-);
-export const bridges = islands
-  .slice(1)
-  .map(({ x, y }) => [Math.sign(x), Math.sign(y)]);
-export const trees = islands.flatMap(({ x, y }, i) =>
-  [
-    [0, 0],
-    [-176, -45],
-    [176, -45],
-    [-182, 9],
-    [182, 9],
-    [-56, -115],
-    [58, -117],
-    [-56, 126],
-    [56, 126],
-  ].map(([u, v], j) => ({ x: x + u, y: y + v, large: !i && !j, lit: !j })),
-);
-// Island bounding boxes never overlap. Only check objects on the current island.
+export const trees = [
+  [0, 0], [-264, -90], [264, -90], [-285, 32], [285, 32],
+  [-222, 128], [222, 128], [-82, -202], [82, -202],
+  [-82, 215], [82, 215], [-104, 8], [104, 8],
+].map(([x, y], i) => ({ x, y, large: i === 0, lit: i === 0 }));
 export function islandAt(x, y) {
-  const i = Math.abs(x) <= 211 ? 0 : (y < 0 ? 3 : 1) + (x > 0 ? 1 : 0);
-  const p = islands[i],
-    u = (x - p.x) / 211,
-    v = (y - p.y) / 154;
-  return u * u + v * v <= 1 ? i : -1;
+  return (x / islandRadius.x) ** 2 + (y / islandRadius.y) ** 2 <= 1 ? 0 : -1;
 }
-function onBridge(x, y) {
-  const u = Math.abs(x);
-  return (
-    u >= 125 && u <= 335 && Math.abs(Math.abs(y) - 180 - (u - 230) * 0.65) < 27
-  );
-}
-export function land(x, y) {
-  return islandAt(x, y) >= 0 || onBridge(x, y);
-}
-const perIsland = trees.length / islands.length;
+export function land(x, y) { return islandAt(x, y) === 0; }
 export function free(x, y) {
-  const i = islandAt(x, y);
-  if (i < 0) return onBridge(x, y);
-  for (let j = i * 4; j < i * 4 + 4; j++) {
-    const b = houses[j].bounds;
+  if (!land(x, y)) return false;
+  for (const { bounds: b } of houses)
     if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return false;
-  }
-  for (let j = i * perIsland; j < (i + 1) * perIsland; j++) {
-    const p = trees[j];
-    if (Math.abs(x - p.x) < (p.large ? 22 : 10) && Math.abs(y - p.y) < 9)
-      return false;
-  }
+  for (const p of trees)
+    if (Math.abs(x - p.x) < (p.large ? 22 : 10) && Math.abs(y - p.y) < 9) return false;
   return true;
 }
 export const start = (seed = 0) => ({
@@ -99,7 +46,7 @@ export function phase(s, h) {
   return (s.t + h.phase + offset) % 300;
 }
 export function step(s, key) {
-  if (s.failed || s.done.length === 20) return;
+  if (s.failed || s.done.length === houses.length) return;
   if (key & 16) {
     const h = near(s);
     if (h && !s.done.includes(h.id)) {

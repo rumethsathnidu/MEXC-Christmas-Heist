@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { houses, start, step, near, phase, player } from "./public/world.mjs";
+import { houses, start, step, near, phase, player, islands, land, free } from "./public/world.mjs";
 
 test("Unicode names, normalization and invalid handles", () => {
   assert.deepEqual(player(" රුමේත් ", "@Max_01"), {
@@ -43,4 +43,21 @@ test("failed delivery keeps the house even when moving out of range", () => {
     assert.equal(near(s), h);
     assert.equal(s.failed, true);
   }
+});
+
+
+test("one island contains exactly eight accessible house entrances", () => {
+  assert.equal(islands.length, 1);
+  assert.equal(houses.length, 8);
+  assert.deepEqual(houses.map(h => h.id), [1, 2, 3, 4, 5, 6, 7, 8]);
+  for (const h of houses) {
+    assert.ok(free(...h.zone), `Entrance ${h.id} is walkable`);
+    assert.equal(free(h.x, h.y - 20), false);
+  }
+  assert.equal(land(341, 0), false);
+  assert.equal(land(0, 266), false);
+  const s = { ...start(), done: houses.map(h => h.id) };
+  const before = structuredClone(s);
+  step(s, 1);
+  assert.deepEqual(s, before);
 });

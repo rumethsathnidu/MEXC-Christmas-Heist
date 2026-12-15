@@ -1,7 +1,7 @@
 import {
   houses,
   islands,
-  bridges,
+  islandRadius,
   trees,
   start,
   step,
@@ -140,6 +140,19 @@ function cabin(x, y, type, on) {
       glow(x + u, y + v, 24, "#ff932575");
     glow(x, y, 28, "#ffc44566");
   }
+  // Snow-capped doorstep, stacked firewood and a tiny brass mailbox.
+  box(x - 10, y - 2, 20, 5, "#526785");
+  box(x - 9, y - 2, 18, 1, "#f0fbff");
+  for (const [u, v] of [[-38, -3], [-32, -3], [-35, -7]]) {
+    box(x + u, y + v, 5, 4, "#58364b");
+    box(x + u + 1, y + v, 3, 3, "#c78b65");
+    box(x + u + 2, y + v + 1, 1, 1, "#835246");
+  }
+  box(x - 39, y - 9, 13, 2, "#e5f8ff");
+  box(x + 43, y - 10, 2, 12, "#60475c");
+  box(x + 40, y - 14, 8, 6, "#315578");
+  box(x + 40, y - 15, 8, 2, "#e5f8ff");
+  box(x + 42, y - 11, 4, 1, "#efc57d");
   if (ctx.canvas !== backdrop) smoke(x, y);
 }
 function smoke(x, y) {
@@ -260,103 +273,48 @@ function terrain() {
       1,
       i % 3 ? "#144379" : "#23558e",
     );
-  for (const { x, y } of islands) {
-    for (const [v, r, c] of [
-      [14, 223, "#56ceff"],
-      [12, 222, "#122557"],
-      [6, 220, "#4061a1"],
-      [2, 219, "#79ace6"],
-      [0, 217, "#e2faff"],
-      [-2, 212, "#a3cfff"],
-    ]) {
-      for (let j = -156; j <= 156; j += 1) {
-        const w = Math.round(r * Math.sqrt(1 - (j / 157) ** 2));
-        box(x - w, y + j + v, 2 * w, 2, c);
-      }
+  // Layered, stepped coastline and shaded ice shelves, all on the pixel grid.
+  for (const [offset, extra, color] of [
+    [18, 12, "#16375d"], [12, 10, "#32629c"], [7, 8, "#5c9aca"],
+    [3, 6, "#a5e6ee"], [0, 3, "#f0ffff"], [-2, 0, "#c0dff1"],
+  ]) {
+    for (let y = -265; y <= 265; y += 2) {
+      const width = Math.floor((islandRadius.x + extra) * Math.sqrt(1 - (y / 266) ** 2) / 2) * 2;
+      box(-width, y + offset, width * 2, 2, color);
     }
-    for (let i = 0; i < 2000; i++) {
-      const u = rnd() * 400 - 200,
-        v = rnd() * 300 - 150;
-      if ((u / 209) ** 2 + (v / 149) ** 2 < 1)
-        box(x + u, y + v, rnd() * 5 + 1, 1, i % 2 ? "#c4eaff" : "#91beef");
-    }
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(x, y, 208, 151, 0, 0, Math.PI * 2);
-    ctx.clip();
-    for (const a of [-1, 1]) {
-      for (let j = -43; j < 100; j += 4) {
-        box(x + a * 108 - 21, y + j, 42, 4, "#8bb7ec");
-        box(x + a * 108 - 18, y + j, 36, 4, "#cbe3ff");
-      }
-      for (const v of [-41, 51, 97])
-        box(x - 109, y + v - 15, 218, 30, "#cbe3ff");
-      for (let j = 0; j < 62; j++)
-        box(
-          x + a * (108 + j) - 14,
-          y + Math.round(j * 0.99 + 50) - 16,
-          29,
-          32,
-          "#cbe3ff",
-        );
-      for (let j = 0; j < 62; j++)
-        box(
-          x + a * (108 + j) - 14,
-          y - Math.round(j * 0.99 + 50) - 16,
-          29,
-          32,
-          "#cbe3ff",
-        );
-    }
-    for (let i = 0; i < 420; i++) {
-      const u = rnd() * 340 - 170,
-        v = rnd() * 240 - 120;
-      box(x + u, y + v, 1 + rnd() * 2, 0.5, "#effaff");
-      if (i % 8 === 0) box(x + u + 1, y + v - 1, 0.5, 3, "white");
-    }
-    ctx.restore();
-    for (let i = 0; i < 1250; i++)
-      box(
-        x + rnd() * 298 - 149,
-        y + rnd() * 213 - 99,
-        2 + rnd() * 4,
-        1,
-        i % 2 ? "#efffff88" : "#7eaff466",
-      );
   }
-  for (const [a, b] of bridges) {
-    for (let j = 139; j <= 321; j += 5) {
-      let x = j * a,
-        y = b * (180 + (j - 230) * 0.65);
-      box(x - 3, y - 30, 6, 63, "#744344");
-      box(x - 2, y - 28, 5, 56, j % 2 ? "#be784c" : "#d68a53");
-      box(x - 2, y - 26, 1, 52, "#efaa6c");
-      for (let m = 0; m < 6; m++)
-        box(
-          x + rnd() * 3 - 1,
-          y + rnd() * 44 - 23,
-          0.5,
-          2 + rnd() * 6,
-          "#95584888",
-        );
-      for (const v of [-21, 21]) {
-        box(x, y + v, 1, 1, "#6e4246");
-        box(x, y + v + 1, 1, 0.5, "#f8ce98");
+  for (let i = 0; i < 6500; i++) {
+    const x = Math.floor(rnd() * 680 - 340), y = Math.floor(rnd() * 530 - 265);
+    if ((x / 336) ** 2 + (y / 260) ** 2 < 1)
+      box(x, y, i % 5 ? 2 : 4, 1, i % 3 ? "#d8edf7" : "#a7cde5");
+  }
+  // Each doorstep joins the central plaza via a continuous cobbled lane.
+  for (const h of houses) {
+    const end = h.zone[1];
+    const length = Math.hypot(h.x, end - 48);
+    for (let d = 0; d <= length; d += 3) {
+      const x = h.x * d / length, y = 48 + (end - 48) * d / length;
+      box(x - 14, y - 12, 28, 24, "#9bbad4");
+      box(x - 11, y - 10, 22, 20, "#c5d5df");
+    }
+    for (let d = 12; d < length; d += 9) {
+      const x = h.x * d / length, y = 48 + (end - 48) * d / length;
+      for (const side of [-6, 3]) {
+        box(x + side, y, 6, 3, "#a9bfce");
+        box(x + side, y, 5, 1, "#e9f2f4");
       }
     }
-    for (let j = 139; j <= 321; j += 5) {
-      let x = j * a,
-        y = b * (180 + (j - 230) * 0.65);
-      for (const k of [-29, 29]) {
-        box(x - 3, y + k - 4, 6, 6, "#642e32");
-        box(x - 3, y + k - 6, 6, 3, "#e0fbff");
-        if (j % 25 === 14) {
-          box(x - 3, y + k - 14, 7, 16, "#4e2b38");
-          box(x - 4, y + k - 15, 9, 4, "#e1faff");
-          box(x - 2, y + k - 10, 5, 4, "#ffce6b");
-        }
-      }
-    }
+  }
+  for (let y = -22; y < 70; y += 4) {
+    const width = Math.floor(58 * Math.sqrt(1 - ((y - 24) / 48) ** 2));
+    box(-width, y, width * 2, 4, "#c7dce7");
+    for (let x = -width + 3; x < width - 5; x += 10)
+      box(x + (y % 8 ? 3 : 0), y, 7, 1, "#a7c5d9");
+  }
+  for (let i = 0; i < 100; i++) {
+    const angle = rnd() * Math.PI * 2;
+    const x = Math.cos(angle) * 335, y = Math.sin(angle) * 261;
+    box(x, y + 10, 2, 4 + rnd() * 7, "#c8f6ff");
   }
   ctx = prev;
   return bg;
@@ -421,13 +379,13 @@ const objects = [
     [
       [-65, 6, 0],
       [65, 6, 0],
-      [-29, 80, 1],
-      [16, 113, 3],
-      [0, -120, 2],
-      [-167, 41, 4],
-      [155, -61, 5],
-      [-25, 131, 5],
-      [160, 40, 0],
+      [-48, 84, 1],
+      [48, 84, 3],
+      [0, -226, 2],
+      [-67, 56, 4],
+      [302, -12, 5],
+      [-302, -12, 5],
+      [174, 56, 0],
     ].map(([u, v, n]) => ({
       x: p.x + u,
       y: p.y + v,
@@ -590,7 +548,7 @@ function home() {
     source("CHRISTMAS") +
     '" alt="Christmas"><img class="gold" src="' +
     source("HEIST") +
-    '" alt="Heist"><p>20 houses. 20 gifts. Don’t get caught.</p></div><button class="primary" id="accept">Accept the mission</button>';
+    '" alt="Heist"><p>8 houses. One island. 8 gifts. Don’t get caught.</p></div><button class="primary" id="accept">Accept the mission</button>';
   $("accept").onclick = () => campaign();
 }
 const fields = {
@@ -772,7 +730,7 @@ function register() {
 }
 function guide() {
   state = "guide";
-  panel(`<h1>Your secret mission</h1><p>Explore five islands and leave a gift at each of the 20 houses.</p>
+  panel(`<h1>Your secret mission</h1><p>Explore one snowy island and leave a gift at each of its eight houses.</p>
  <canvas class="demo" id="example" width="768" height="366"></canvas>
  <p>Stand in the numbered circle. Wait for dark windows and a green ring, then press E or tap GIFT.</p>
  <p>Deliver on red and you’ll start over.</p>
@@ -893,12 +851,13 @@ function mapView() {
   );
   const c = $("atlas").getContext("2d");
   c.scale(3, 3);
-  c.drawImage(ground, 0, 0, 350, 280);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(ground, 375 * terrainScale, 300 * terrainScale, 750 * terrainScale, 600 * terrainScale, 0, 0, 350, 280);
   for (const p of [...houses, s]) {
     c.fillStyle =
       p === s ? "white" : s.done.includes(p.id) ? "#007458" : "#ffc532";
     c.beginPath();
-    c.arc(175 + (p.x * 7) / 30, 140 + (p.y * 7) / 30, p === s ? 6 : 4, 0, 7);
+    c.arc(175 + (p.x * 7) / 15, 140 + (p.y * 7) / 15, p === s ? 6 : 4, 0, 7);
     c.fill();
     c.stroke();
   }
@@ -938,7 +897,7 @@ function tick() {
     tone(784);
     tone(1175, 0.4, 0.12);
   }
-  if (s.done.length === 20) {
+  if (s.done.length === houses.length) {
     state = "won";
     clock = now;
     clear();
@@ -954,7 +913,7 @@ function fail() {
       s.caughtAt +
       ".</p><p>" +
       s.done.length +
-      ' / 20 gifts delivered</p><div id="error" class="error"></div><button class="primary" id="start">Try again</button><br><button id="back">Main menu</button>',
+      ' / 8 gifts delivered</p><div id="error" class="error"></div><button class="primary" id="start">Try again</button><br><button id="back">Main menu</button>',
   );
   $("start").onclick = begin;
   $("back").onclick = home;
@@ -1004,7 +963,7 @@ async function victory() {
   }
   log = [];
   token = undefined;
-  panel(`<h1>Heist complete</h1><img width="73" src="${source("santa")}" alt=""><p>20 gifts delivered. Nobody saw a thing.</p>
+  panel(`<h1>Heist complete</h1><img width="73" src="${source("santa")}" alt=""><p>8 gifts delivered. Nobody saw a thing.</p>
   <small>${config.active ? "Your lucky number" : "Sample lucky number"}</small>
   <strong class="ticket">#${number}</strong>
   ${profile ? '<p id="winner"></p>' : ""}
@@ -1017,7 +976,7 @@ async function victory() {
   $("save").onclick = card;
   $("share").onclick = () => {
     const text =
-      "I delivered all 20 gifts in MEXC Christmas Heist" +
+      "I delivered all 8 gifts in MEXC Christmas Heist" +
       (config.active ? "! Lucky number #" + number : " demo mode!") +
       " @MEXC_SouthAsia #MEXCChristmasHeist";
     window.open(
@@ -1043,7 +1002,7 @@ function card() {
     ctx.font = "bold 34px monospace";
     ctx.fillStyle = "white";
     ctx.textAlign = "center";
-    ctx.fillText("20 / 20 GIFTS DELIVERED", 640, 355);
+    ctx.fillText("8 / 8 GIFTS DELIVERED", 640, 355);
     ctx.fillText(
       profile ? profile.name + " · @" + profile.handle : "DEMO RUN",
       640,
@@ -1089,7 +1048,7 @@ function status() {
   const h = near(s),
     on = h && phase(s, h) < 150;
   setLabel("place", nearest.name);
-  setLabel("score", String(s.done.length).padStart(2, "0") + " / 20");
+  setLabel("score", String(s.done.length).padStart(2, "0") + " / 8");
   setLabel(
     "hint",
     state === "count"
@@ -1101,7 +1060,7 @@ function status() {
             (Math.ceil((150 - (phase(s, h) % 150)) / 5) / 10).toFixed(1) +
             "s"
         : s.t < 145
-          ? "20 houses. Stay unseen."
+          ? "8 houses. Stay unseen."
           : "",
   );
   $("hint").style.color =
@@ -1147,7 +1106,7 @@ function frame(time) {
         1,
         Math.min(
           innerWidth / 278,
-          innerHeight / 200,
+          innerHeight / 80,
           Math.max(2, Math.round(innerHeight / 320)),
         ),
       )
@@ -1233,7 +1192,7 @@ function frame(time) {
             : "The heist begins"
           : state === "caught"
             ? "Caught"
-            : "20 / 20",
+            : "8 / 8",
         W / 2,
         H / 2 - 39,
       );

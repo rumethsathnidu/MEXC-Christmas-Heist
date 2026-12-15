@@ -1,5 +1,6 @@
 import campaign from "./campaign.json" with { type: "json" };
 import {
+  houses,
   player,
   start,
   step,
@@ -114,7 +115,7 @@ async function finish(env, data, post) {
       n < 1 ||
       s.t + n > 180000 ||
       (s.t + n) * 20 > elapsed + 100 ||
-      s.done.length === 20
+      s.done.length === houses.length
     )
       return invalid();
     if (k === 0) {
@@ -124,16 +125,16 @@ async function finish(env, data, post) {
     work += n;
     if (work > replayFrames) return invalid();
     for (let i = 0; i < n; i++) {
-      if (s.done.length === 20) return invalid();
+      if (s.done.length === houses.length) return invalid();
       step(s, k);
       if (s.failed) return invalid();
     }
   }
   if (more) {
-    if (s.done.length === 20) return invalid();
+    if (s.done.length === houses.length) return invalid();
     return response({ token: await sign(key, run) });
   }
-  if (s.done.length !== 20) return invalid();
+  if (s.done.length !== houses.length) return invalid();
   for (let attempt = 0; attempt < 5; attempt++) {
     const number = 100000 + randomBelow(900000);
     const row = await env.DB.prepare(
