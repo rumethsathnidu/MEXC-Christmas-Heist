@@ -63,6 +63,29 @@ test(`${format}: campaign, responsive layouts, controls and submission`, async (
     run,
     AbortSignal,
     requests: [],
+    audioNodes: [],
+    AudioContext: class {
+      currentTime = 0;
+      destination = {};
+      resume() {}
+      suspend() {}
+      createGain() {
+        const node = { gain: {
+          value: 1,
+          setValueAtTime(value) { this.value = value; },
+          exponentialRampToValueAtTime: noop,
+        }, connect(target) { this.output = target; return target; } };
+        return node;
+      }
+      createOscillator() {
+        const node = { frequency: {}, start: noop, stop: noop,
+          connect(target) { this.output = target; return target; } };
+        env.audioNodes.push(node);
+        return node;
+      }
+    },
+    setInterval: () => 1,
+    clearInterval: noop,
     fetch: async (url) => {
       env.requests.push(url);
       throw Error("Unexpected request");
@@ -77,6 +100,15 @@ test(`${format}: campaign, responsive layouts, controls and submission`, async (
  assert.equal(loadedImages,names.length)
  assert.equal(loading.hidden,true)
  assert.equal(loading.firstElementChild.style.width,"100%")
+ sound.onclick()
+ tone(440,.3,3)
+ sound.onclick()
+ assert.equal(muted,true)
+ for(const oscillator of audioNodes){
+  let node=oscillator, silent=false
+  while(node){if(node.gain?.value===0)silent=true;node=node.output}
+  assert.ok(silent,"muting also silences tones already scheduled")
+ }
  $("accept").onclick()
  assert.doesNotMatch(menu.innerHTML,/Demo game|No prize entry|Campaign details|id="edit"/)
  $("back").onclick()

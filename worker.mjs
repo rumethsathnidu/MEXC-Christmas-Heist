@@ -97,6 +97,14 @@ async function finish(env, data, post) {
   const run = await verify(key, data.token);
   if (!run || run.post !== post)
     return error("Invalid session. Please restart.", 403);
+  // A saved entry survives a lost response, expiry or a later map update.
+  // Only a verified proof for this exact run can recover its existing number.
+  if (data.more === false) {
+    const completed = await env.DB.prepare(
+      "SELECT number FROM entries WHERE run_id=? AND handle=?",
+    ).bind(run.id, run.handle).first();
+    if (completed) return response(completed);
+  }
   if (run.version !== worldVersion)
     return error("The village has changed. Reload the game to start a new mission.", 403);
   const { log, more } = data;

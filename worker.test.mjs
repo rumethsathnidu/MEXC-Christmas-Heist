@@ -127,6 +127,7 @@ test("complete two routes, race duplicate submissions and recover the original n
     const numbers = new Set();
     for (const [handle, layout] of [["North", "vertical"], ["South", "horizontal"]]) {
       let { token, seed } = await call(env, "/start", { ...user, handle, layout });
+      const otherRun = await call(env, "/start", { ...user, handle, layout });
       assert.equal(JSON.parse(atob(token.split(".")[0])).s.layout, layout);
       const parts = [...replayChunks(run(seed, layout))];
       time += 600000;
@@ -143,6 +144,14 @@ test("complete two routes, race duplicate submissions and recover the original n
       assert.equal(a.status, 200);
       assert.ok(a.number >= 100000 && a.number <= 999999);
       assert.deepEqual(a, b);
+      const completedAt = time;
+      time += 3600001;
+      assert.deepEqual(await call(env, "/finish", payload), a,
+        "a lost success response can still be recovered after the mission expires");
+      assert.equal((await call(env, "/finish", { ...payload, token: otherRun.token })).status, 403,
+        "an unfinished run cannot recover another run's entry");
+      assert.equal((await call(env, "/finish", { ...payload, token: "x" + payload.token })).status, 403);
+      time = completedAt;
       numbers.add(a.number);
       assert.equal(
         (await call(env, "/start", { ...user, handle: handle.toUpperCase() }))

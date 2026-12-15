@@ -42,6 +42,7 @@ let ctx = canvas.getContext("2d"),
   config = { active: false },
   music,
   audio,
+  masterGain,
   muted = true;
 const names = [
   "santa",
@@ -376,26 +377,14 @@ function makeObjects() {
         }
       },
     })),
-    ...islands.flatMap((p) =>
-      [
-        [-110, -105, 0],
-        [110, -105, 0],
-        [-85, 205, 1],
-        [85, 205, 3],
-        [0, -210, 2],
-        [-65, 65, 4],
-        [35, 260, 5],
-        [-35, -260, 5],
-        [110, 200, 0],
-      ].map(([u, v, n]) => {
-        const { x, y } = village.point(u, v);
-        return {
-          x: p.x + x,
-          y: p.y + y,
-          paint: () => prop(p.x + x, p.y + y, n),
-        };
-      }),
-    ),
+    ...village.snowmen.map(({ x, y }) => ({
+      x, y,
+      paint: () => prop(x, y, 1),
+    })),
+    ...village.houses.map(h => ({
+      x: h.x + 30, y: h.y + 24,
+      paint: () => prop(h.x + 30, h.y + 24, 0),
+    })),
   ];
 }
 let objects = makeObjects();
@@ -499,7 +488,7 @@ function tone(f, d = 0.35, delay = 0, v = 0.06) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(v, t + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g).connect(audio.destination);
+  o.connect(g).connect(masterGain);
   o.start(t);
   o.stop(t + d);
 }
@@ -517,9 +506,14 @@ sound.onclick = () => {
     sound.hidden = true;
     return;
   }
-  audio ??= new AudioContext();
-  audio.resume();
+  if (!audio) {
+    audio = new AudioContext();
+    masterGain = audio.createGain();
+    masterGain.connect(audio.destination);
+  }
   muted = !muted;
+  masterGain.gain.setValueAtTime(muted ? 0 : 1, audio.currentTime);
+  if (!muted) audio.resume();
   icon();
   clearInterval(music);
   if (!muted) {

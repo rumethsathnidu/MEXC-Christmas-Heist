@@ -1,8 +1,10 @@
 export const islands = [{ name: "Frostfall Island", x: 0, y: 0 }];
-export const worldVersion = "six-houses-responsive-v3";
+export const worldVersion = "six-houses-placement-v4";
 function createWorld(layout) {
   // Keep sprites upright while rotating the terrain and placement coordinates.
   const point = (x, y) => layout === "horizontal" ? { x: y, y: -x } : { x, y };
+  // Placement follows the horizontal sketch; portrait turns the positions only.
+  const placement = (x, y) => layout === "horizontal" ? { x, y } : { x: -y, y: x };
   const islandPath = Array.from({ length: 192 }, (_, i) => {
     const t = i * Math.PI * 2 / 192;
     return point(110 * Math.sin(2 * t), 230 * Math.sin(t));
@@ -17,17 +19,18 @@ function createWorld(layout) {
     return Math.sqrt(distance);
   }
   const houses = [
-    [-110, -150], [110, -150], [-55, 5],
-    [55, 5], [-110, 155], [110, 155],
-  ].map(([x, y]) => point(x, y)).map(({ x, y }, i) => ({
+    [-145, -105], [-235, 0], [-145, 120],
+    [145, -105], [235, 0], [145, 120],
+  ].map(([x, y]) => placement(x, y)).map(({ x, y }, i) => ({
     id: i + 1, island: 0, x, y,
     door: [x, y], zone: [x, y + 21], gift: [x, y + 7],
     bounds: [x - 39, y - 41, x + 39, y + 2],
     phase: ((i + 1) * 137) % 300,
   }));
   const trees = [
-    [-135, -90], [135, 100], [0, -245], [0, 270],
-  ].map(([x, y]) => point(x, y)).map(({ x, y }, i) => ({ x, y, large: i === 0, lit: i === 0 }));
+    [0, 0], [-210, -85], [-210, 100], [210, -85], [210, 100],
+  ].map(([x, y]) => placement(x, y)).map(({ x, y }, i) => ({ x, y, large: i === 0, lit: i === 0 }));
+  const snowmen = [[-65, -70], [65, 85]].map(([x, y]) => placement(x, y));
   // Include the shoreline, roof smoke, trees and decorations in the camera fit.
   const islandBounds = {
     left: Math.min(...islandPath.map(p => p.x)) - islandWidth - 16,
@@ -79,7 +82,7 @@ function createWorld(layout) {
       if (Math.abs(x - p.x) < (p.large ? 22 : 10) && Math.abs(y - p.y) < 9) return false;
     return true;
   }
-  return { layout, point, houses, trees, islandPath, islandWidth, islandDistance, islandBounds, fitIsland, islandAt, land, free };
+  return { layout, point, houses, trees, snowmen, islandPath, islandWidth, islandDistance, islandBounds, fitIsland, islandAt, land, free };
 }
 const worlds = { vertical: createWorld("vertical"), horizontal: createWorld("horizontal") };
 export const getWorld = (layout = "vertical") => worlds[layout];
@@ -89,7 +92,7 @@ export const start = (seed = 0, layout = "vertical") => ({
   seed,
   layout,
   x: 0,
-  y: 0,
+  y: 32,
   t: 0,
   done: [],
   failed: false,

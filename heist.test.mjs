@@ -34,7 +34,34 @@ test("responsive layouts enlarge the island while keeping houses and controls in
     for (let x = -200; x <= 200; x += 4)
       assert.equal(horizontal.land(y, -x), land(x, y));
   for (const x of [-140, 140]) assert.equal(horizontal.free(x, 0), false);
-  assert.ok(horizontal.free(0, 0));
+  assert.ok(horizontal.free(start().x, start().y));
+});
+
+test("placement follows the sketch with a central logo tree and three houses per loop", () => {
+  const horizontal = getWorld("horizontal");
+  for (const sign of [-1, 1]) {
+    const loop = horizontal.houses.filter(h => Math.sign(h.x) === sign);
+    assert.equal(loop.length, 3);
+    assert.ok(loop.some(h => h.y < -80), "house at the top of each loop");
+    assert.ok(loop.some(h => h.y > 80), "house at the bottom of each loop");
+    assert.ok(loop.some(h => h.y === 0 && Math.abs(h.x) > 220), "house at each outer end");
+  }
+  assert.ok(horizontal.snowmen.some(p => p.x < 0 && p.y < 0));
+  assert.ok(horizontal.snowmen.some(p => p.x > 0 && p.y > 0));
+  for (const layout of ["vertical", "horizontal"]) {
+    const w = getWorld(layout);
+    const main = w.trees.filter(t => t.large && t.lit);
+    assert.equal(main.length, 1);
+    assert.equal(Math.hypot(main[0].x, main[0].y), 0);
+    assert.equal(w.free(0, 0), false, "the central trunk has collision");
+    const small = w.trees.filter(t => !t.large && !t.lit);
+    assert.equal(small.length, 4);
+    assert.equal(new Set(small.map(t => `${Math.sign(t.x)},${Math.sign(t.y)}`)).size, 4);
+    assert.equal(w.snowmen.length, 2);
+    for (const p of [...w.trees, ...w.snowmen]) assert.ok(w.land(p.x, p.y));
+    const spawn = start(1, layout);
+    assert.ok(w.free(spawn.x, spawn.y));
+  }
 });
 
 test("whole island fits inside the HUD and control safe areas across screen sizes", () => {
