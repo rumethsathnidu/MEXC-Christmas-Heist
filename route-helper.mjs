@@ -18,7 +18,7 @@ export function run(seed) {
     else log.push([k, 1]);
   }
   for (const island of islands)
-    assert.equal(houses.filter((h) => islands[h.island] === island).length, 8);
+    assert.equal(houses.filter((h) => islands[h.island] === island).length, 6);
   for (const h of houses) {
     const q = [{ x: s.x, y: s.y }],
       seen = new Set();

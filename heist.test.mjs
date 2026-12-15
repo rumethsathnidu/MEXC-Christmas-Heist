@@ -1,6 +1,37 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { houses, start, step, near, phase, player, islands, land, free, islandDistance, islandWidth } from "./public/world.mjs";
+import { houses, start, step, near, phase, player, islands, land, free, islandDistance, islandWidth, islandBounds, fitIsland } from "./public/world.mjs";
+
+test("whole island fits inside the HUD and control safe areas across screen sizes", () => {
+  const b = islandBounds;
+  assert.ok(b.right - b.left < 500, "smaller island including decorations");
+  for (const [width, height, top, right, bottom, left] of [
+    [320, 568, 106, 24, 212, 24],
+    [390, 740, 106, 24, 212, 24],
+    [440, 800, 149, 24, 230, 24],
+    [740, 390, 72, 104, 72, 120],
+    [844, 390, 72, 147, 77, 163],
+    [320, 480, 128, 24, 128, 24],
+    [1024, 768, 72, 39, 212, 39],
+    [1440, 900, 72, 48, 80, 48],
+  ]) {
+    const view = fitIsland(width, height, { top, right, bottom, left });
+    const screenX = x => width / 2 + (x - view.x) * view.zoom;
+    const screenY = y => height / 2 + (y - view.y) * view.zoom;
+    assert.ok(screenX(b.left) >= left - 1e-8);
+    assert.ok(screenX(b.right) <= width - right + 1e-8);
+    assert.ok(screenY(b.top) >= top - 1e-8);
+    assert.ok(screenY(b.bottom) <= height - bottom + 1e-8);
+    for (const h of houses) {
+      assert.ok(h.x - 50 >= b.left && h.x + 50 <= b.right);
+      assert.ok(h.y - 128 >= b.top && h.zone[1] + 25 <= b.bottom);
+    }
+  }
+  const tiny = fitIsland(320, 240, { top: 128, right: 24, bottom: 128, left: 24 });
+  assert.ok(tiny.zoom > 0.1, "short windows do not collapse the world to a single pixel");
+  assert.ok(120 + (b.top - tiny.y) * tiny.zoom >= 0);
+  assert.ok(120 + (b.bottom - tiny.y) * tiny.zoom <= 240);
+});
 
 test("fast land checks match terrain distances across the island and shoreline", () => {
   for (let y = -230; y <= 230; y += 3)
@@ -52,10 +83,10 @@ test("failed delivery keeps the house even when moving out of range", () => {
 });
 
 
-test("one island contains exactly eight accessible house entrances", () => {
+test("one island contains exactly six accessible house entrances", () => {
   assert.equal(islands.length, 1);
-  assert.equal(houses.length, 8);
-  assert.deepEqual(houses.map(h => h.id), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(houses.length, 6);
+  assert.deepEqual(houses.map(h => h.id), [1, 2, 3, 4, 5, 6]);
   for (const h of houses) {
     assert.ok(free(...h.zone), `Entrance ${h.id} is walkable`);
     assert.equal(free(h.x, h.y - 20), false);
@@ -73,10 +104,10 @@ test("one island contains exactly eight accessible house entrances", () => {
 });
 
 
-test("infinity island has two water loops and a walkable center crossing", () => {
-  assert.equal(land(-220, 0), false);
-  assert.equal(land(220, 0), false);
+test("compact island has a walkable central spawn and smaller shoreline", () => {
+  assert.equal(land(-221, 0), false);
+  assert.equal(land(221, 0), false);
   assert.equal(land(0, 0), true);
   assert.ok(free(start().x, start().y));
-  for (const x of [-320, 320]) assert.equal(land(x, 0), true);
+  for (const x of [-155, 155]) assert.equal(land(x, 0), true);
 });

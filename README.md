@@ -6,7 +6,9 @@ The game uses Cloudflare Workers Static Assets, a Worker for the API, and one D1
 
 Open `Christmas-Heist.html` for a standalone demo. Choose **Accept the mission**, complete the two X steps and tick each box. In demo mode you can enter without a profile. In an active campaign the game collects your display name and X username before play.
 
-Move with WASD, arrow keys or the touch stick. Stand in the numbered circle and wait for dark windows and a green ring before pressing E or tapping Gift. Red means failure. M or Escape opens the map and pauses the game. Deliver all eight gifts on one island to download the result card. Attach the PNG manually when sharing on X.
+Move with WASD, arrow keys or the touch stick. Stand in the numbered circle and wait for dark windows and a green ring before pressing E or tapping Gift. Red means failure. M or Escape opens the map and pauses the game. Deliver all six gifts on one island to download the result card. Attach the PNG manually when sharing on X.
+
+The compact six-house island stays fully visible in a fixed view that adapts to screen size and reserves space for the HUD and touch controls. Rotate the device at any time; movement and delivery controls stay the same.
 
 ## Development
 

@@ -13,7 +13,7 @@ test("two-step X gate, editable post, demo and official entry separation", async
   const get = (id) => {
     if (!nodes.has(id))
       nodes.set(id, {
-        getContext: () => new Proxy({}, { get: () => noop }),
+        getContext: () => new Proxy({}, { get: (_, key) => key === "createRadialGradient" ? () => ({ addColorStop: noop }) : noop }),
         style: {},
         firstElementChild: { style: {} },
         isConnected: true,
@@ -47,6 +47,8 @@ test("two-step X gate, editable post, demo and official entry separation", async
       }
     },
     performance: { now: () => 100 },
+    viewPadding: { paddingTop: "106px", paddingRight: "24px", paddingBottom: "212px", paddingLeft: "24px" },
+    getComputedStyle: () => env.viewPadding,
     assert,
     run,
     AbortSignal,
@@ -98,6 +100,28 @@ test("two-step X gate, editable post, demo and official entry separation", async
  $("gate").onsubmit({preventDefault(){}})
  await $("start").onclick()
  assert.equal(state,"count")
+ const spawnX=s.x
+ for(const [width,height,insets] of [
+  [390,740,[106,24,212,24]],
+  [844,390,[72,147,77,163]],
+  [320,568,[106,24,212,24]],
+ ]){
+  canvas.clientWidth=width;canvas.clientHeight=height
+  const [top,right,bottom,left]=insets
+  viewPadding={paddingTop:top+"px",paddingRight:right+"px",paddingBottom:bottom+"px",paddingLeft:left+"px"}
+  resize()
+  frame(200)
+  const screenX=x=>(W/2+x-camX)*width/W
+  const screenY=y=>(H/2+y-camY)*height/H
+  assert.ok(screenX(islandBounds.left)>=left-1)
+  assert.ok(screenX(islandBounds.right)<=width-right+1)
+  assert.ok(screenY(islandBounds.top)>=top-1)
+  assert.ok(screenY(islandBounds.bottom)<=height-bottom+1)
+  const camera=[camX,camY]
+  s.x=houses[0].x;frame(220)
+  assert.deepEqual([camX,camY],camera,"moving Santa never pans away from the island")
+ }
+ s.x=spawnX
  state="play"
  pad.onpointerdown({pointerId:1,clientX:100,clientY:56,preventDefault(){}})
  assert.equal(joy,1)
@@ -183,6 +207,7 @@ test("two-step X gate, editable post, demo and official entry separation", async
  fetch=async (path,options)=>{
   const body=JSON.parse(options.body)
   if(path==="/start"){
+    assert.equal(body.version,worldVersion)
     assert.ok(body.follow&&body.repost)
     return {ok:true,json:async()=>({token:"test",seed:53671})}
   }

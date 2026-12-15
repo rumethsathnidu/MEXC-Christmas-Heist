@@ -1,6 +1,7 @@
 import campaign from "./campaign.json" with { type: "json" };
 import {
   houses,
+  worldVersion,
   player,
   start,
   step,
@@ -63,6 +64,8 @@ function randomBelow(limit) {
   return n[0] % limit;
 }
 async function begin(env, data, post) {
+  if (data.version !== worldVersion)
+    return error("The village has changed. Reload the game to start a new mission.", 403);
   const p = player(data.name, data.handle);
   if (!p || data.follow !== true || data.repost !== true)
     return error("Check your details.", 400);
@@ -75,6 +78,7 @@ async function begin(env, data, post) {
   const seed = 1 + randomBelow(2147483646);
   const run = {
     ...p,
+    version: worldVersion,
     post,
     id: crypto.randomUUID(),
     time: Date.now(),
@@ -90,6 +94,8 @@ async function finish(env, data, post) {
   const run = await verify(key, data.token);
   if (!run || run.post !== post)
     return error("Invalid session. Please restart.", 403);
+  if (run.version !== worldVersion)
+    return error("The village has changed. Reload the game to start a new mission.", 403);
   const { log, more } = data;
   if (
     !Array.isArray(log) ||

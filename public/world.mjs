@@ -1,10 +1,11 @@
 export const islands = [{ name: "Frostfall Island", x: 0, y: 0 }];
+export const worldVersion = "six-houses-v1";
 // A thick figure-eight ribbon: shared by terrain drawing and collision checks.
 export const islandPath = Array.from({ length: 192 }, (_, i) => {
   const t = i * Math.PI * 2 / 192;
-  return { x: 320 * Math.sin(t), y: 140 * Math.sin(2 * t) };
+  return { x: 155 * Math.sin(t), y: 75 * Math.sin(2 * t) };
 });
-export const islandWidth = 64;
+export const islandWidth = 65;
 export function islandDistance(x, y) {
   let distance = Infinity;
   for (const p of islandPath) {
@@ -14,8 +15,8 @@ export function islandDistance(x, y) {
   return Math.sqrt(distance);
 }
 export const houses = [
-  [-285, -104], [-150, -104], [150, -104], [285, -104],
-  [-285, 108], [-150, 108], [150, 108], [285, 108],
+  [-125, -40], [0, -40], [125, -40],
+  [-125, 65], [0, 55], [125, 65],
 ].map(([x, y], i) => ({
   id: i + 1, island: 0, x, y,
   door: [x, y], zone: [x, y + 21], gift: [x, y + 7],
@@ -23,9 +24,39 @@ export const houses = [
   phase: ((i + 1) * 137) % 300,
 }));
 export const trees = [
-  [0, 0], [-350, 0], [350, 0], [-220, -180], [220, -180],
-  [-220, 180], [220, 180], [-80, -70], [80, -70],
+  [-190, 5], [190, 0], [-65, -100], [65, -100],
+  [-65, 115], [65, 115],
 ].map(([x, y], i) => ({ x, y, large: i === 0, lit: i === 0 }));
+// Include the shoreline, roof smoke, trees and decorations in the camera fit.
+export const islandBounds = {
+  left: Math.min(...islandPath.map(p => p.x)) - islandWidth - 16,
+  right: Math.max(...islandPath.map(p => p.x)) + islandWidth + 16,
+  top: Math.min(
+    ...islandPath.map(p => p.y - islandWidth - 12),
+    ...houses.map(h => h.y - 128),
+    ...trees.map(t => t.y - (t.large ? 126 : 72)),
+  ),
+  bottom: Math.max(...islandPath.map(p => p.y)) + islandWidth + 32,
+};
+export function fitIsland(width, height, { top = 0, right = 0, bottom = 0, left = 0 } = {}) {
+  const b = islandBounds;
+  // A very short resized window must still leave space for the world itself.
+  const horizontal = Math.min(1, width * 0.8 / Math.max(1, left + right));
+  const vertical = Math.min(1, height * 0.8 / Math.max(1, top + bottom));
+  left *= horizontal;
+  right *= horizontal;
+  top *= vertical;
+  bottom *= vertical;
+  const zoom = Math.min(
+    Math.max(1, width - left - right) / (b.right - b.left),
+    Math.max(1, height - top - bottom) / (b.bottom - b.top),
+  );
+  return {
+    zoom,
+    x: (b.left + b.right) / 2 + (right - left) / (2 * zoom),
+    y: (b.top + b.bottom) / 2 + (bottom - top) / (2 * zoom),
+  };
+}
 export function islandAt(x, y) {
   // Membership needs only one nearby sample, not the full nearest-point scan.
   const radiusSquared = islandWidth * islandWidth;
@@ -47,7 +78,7 @@ export function free(x, y) {
 export const start = (seed = 0) => ({
   seed,
   x: 0,
-  y: 51,
+  y: 0,
   t: 0,
   done: [],
   failed: false,

@@ -48,6 +48,10 @@ main,
 #hud {
   touch-action: none;
 }
+/* Resolved padding is also the camera's safe area; absolute controls stay put. */
+#hud {
+  padding: calc(var(--top) + 56px) calc(var(--edge) + 8px) calc(var(--bottom) + 64px);
+}
 #hud, #hud *, #scene, .home, .home *, header, header * {
   -webkit-user-select: none;
   user-select: none;
@@ -360,6 +364,9 @@ input:not([type="checkbox"]) {
   height: 28px;
 }
 @media (max-width: 760px) {
+  #hud {
+    padding-top: calc(var(--top) + 90px);
+  }
   #place {
     top: calc(var(--top) + 52px);
     font-size: 11px;
@@ -379,6 +386,9 @@ input:not([type="checkbox"]) {
   }
 }
 @media (any-pointer: coarse), (max-width: 760px) {
+  #hud {
+    padding-bottom: calc(var(--bottom) + 196px);
+  }
   #give,
   #pad {
     display: flex;
@@ -397,6 +407,9 @@ input:not([type="checkbox"]) {
   }
 }
 @media (max-height: 530px) {
+  #hud {
+    padding: calc(var(--top) + 56px) calc(var(--edge) + 88px) calc(var(--bottom) + 56px) calc(var(--edge) + 104px);
+  }
   .home {
     top: 6%;
     width: min(68dvh, 50vw);
@@ -437,6 +450,9 @@ input:not([type="checkbox"]) {
   }
 }
 @media (max-width: 500px) and (max-height: 530px) {
+  #hud {
+    padding: calc(var(--top) + 112px) calc(var(--edge) + 8px) calc(var(--bottom) + 112px);
+  }
   #hint {
     top: 68px;
     bottom: auto;

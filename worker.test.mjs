@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import worker from "./worker.mjs";
-import { replayChunks, replayFrames, replayPairs } from "./public/world.mjs";
+import { replayChunks, replayFrames, replayPairs, worldVersion } from "./public/world.mjs";
 import { run } from "./route-helper.mjs";
 
 const migration = readFileSync("migrations/0001_entries.sql", "utf8");
@@ -42,7 +42,13 @@ async function call(env, path, body) {
   const res = await worker.fetch(req, env);
   return { status: res.status, ...(await res.json()) };
 }
-const user = { name: "රුමේත්", handle: "@North", follow: true, repost: true };
+const user = { name: "රුමේත්", handle: "@North", follow: true, repost: true, version: worldVersion };
+test("outdated clients must reload before starting the changed village", async (t) => {
+  const { env, db } = setup(t);
+  for (const version of [undefined, "old-village"])
+    assert.equal((await call(env, "/start", { ...user, version })).status, 403);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM entries").get().n, 0);
+});
 test("demo and incomplete configurations cannot accept entries", async () => {
   const cfg = await call({}, "/config");
   assert.equal(cfg.active, false);

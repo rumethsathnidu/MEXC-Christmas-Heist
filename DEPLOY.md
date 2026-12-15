@@ -34,11 +34,13 @@ Paste a fresh secret from a password manager, or generate one locally with `open
 
 ## 3. Before enabling prizes
 
-Test a separate staging Worker with its own D1 database and secret in active mode. Check mobile touch input, retry, all eight gifts, the X composer, downloaded PNG, duplicate handles and interrupted submissions. Monitor Worker CPU, request counts and D1 metrics with realistic traffic. A dry run cannot confirm runtime quotas or peak concurrency.
+Test a separate staging Worker with its own D1 database and secret in active mode. Check mobile touch input, retry, all six gifts, the X composer, downloaded PNG, duplicate handles and interrupted submissions. Monitor Worker CPU, request counts and D1 metrics with realistic traffic. A dry run cannot confirm runtime quotas or peak concurrency.
 
 After approval, change `CAMPAIGN_ACTIVE` in `wrangler.jsonc` to `"true"`, run `npm run check`, then `npm run deploy`. Verify that `/healthz` returns `active: true`. Use the same secret across deployments while runs are active. The optional `CAMPAIGN_POST` Worker variable overrides the project URL. Changing the X post, rotating the secret or closing the campaign interrupts submissions. To close, set the variable back to `"false"` and redeploy after allowing time for players to finish.
 
 ## Data and operating limits
+
+The six-house map changes the replay simulation. Players with an older page or unfinished eight-house run must reload and start a new mission after this update. Existing completed entries remain in D1. Future incompatible map changes must also change `worldVersion` in `public/world.mjs`.
 
 - X actions and username ownership are self-reported. Check them before awarding prizes. No X login, automatic social verification or Turnstile is configured.
 - The Worker signs a one-hour run with Web Crypto. The token contains the profile and simulation state. Treat it as private and never log it. Failed runs do not write to D1. Reloading the page loses local progress.

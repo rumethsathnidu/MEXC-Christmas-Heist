@@ -1,9 +1,12 @@
 import {
   houses,
+  worldVersion,
   islands,
   islandPath,
   islandWidth,
   islandDistance,
+  islandBounds,
+  fitIsland,
   trees,
   start,
   step,
@@ -279,7 +282,7 @@ function terrain() {
       1,
       i % 3 ? "#144379" : "#23558e",
     );
-  // Rasterize the same ribbon used for movement; both lagoons stay open water.
+  // Rasterize the same ribbon used for movement.
   const pixels = [];
   for (let y = -222; y <= 222; y += 2)
     for (let x = -400; x <= 400; x += 2)
@@ -296,7 +299,7 @@ function terrain() {
     if (islandDistance(x, y) < islandWidth - 4)
       box(x, y, i % 5 ? 2 : 4, 1, i % 3 ? "#d8edf7" : "#a7cde5");
   }
-  // Follow the infinity loop rather than cutting paths across the lagoons.
+  // Follow the island's curved centerline.
   for (const p of pixels) {
     if (p.distance < 13) box(p.x, p.y, 2, 2, "#9bbad4");
     if (p.distance < 10) box(p.x, p.y, 2, 2, "#c5d5df");
@@ -383,8 +386,8 @@ const objects = [
       [48, 84, 3],
       [0, -42, 2],
       [-67, 56, 4],
-      [370, 24, 5],
-      [-370, 24, 5],
+      [205, 24, 5],
+      [-205, 24, 5],
       [98, 75, 0],
     ].map(([u, v, n]) => ({
       x: p.x + u,
@@ -552,7 +555,7 @@ function home() {
     source("CHRISTMAS") +
     '" alt="Christmas"><img class="gold" src="' +
     source("HEIST") +
-    '" alt="Heist"><p>8 houses. One island. 8 gifts.<span>Don’t get caught.</span></p></div><button class="primary" id="accept">Accept the mission</button>';
+    '" alt="Heist"><p>' + houses.length + ' houses. One island. ' + houses.length + ' gifts.<span>Don’t get caught.</span></p></div><button class="primary" id="accept">Accept the mission</button>';
   $("accept").onclick = () => campaign();
 }
 const fields = {
@@ -734,7 +737,7 @@ function register() {
 }
 function guide() {
   state = "guide";
-  panel(`<h1>Your secret mission</h1><p>Explore one snowy island and leave a gift at each of its eight houses.</p>
+  panel(`<h1>Your secret mission</h1><p>Explore one snowy island and leave a gift at each of its ${houses.length} houses.</p>
  <canvas class="demo" id="example" width="768" height="366"></canvas>
  <p>Stand in the numbered circle. Wait for dark windows and a green ring, then press E or tap GIFT.</p>
  <p>Deliver on red and you’ll start over.</p>
@@ -813,6 +816,7 @@ async function begin() {
     if (config.active) {
       const run = await api("/start", {
         ...profile,
+        version: worldVersion,
         follow: confirmed[0],
         repost: confirmed[1],
       });
@@ -863,12 +867,17 @@ function mapView() {
   const c = $("atlas").getContext("2d");
   c.scale(3, 3);
   c.imageSmoothingEnabled = false;
-  c.drawImage(ground, 300 * terrainScale, 240 * terrainScale, 900 * terrainScale, 720 * terrainScale, 0, 0, 350, 280);
+  const b = islandBounds, mapFit = fitIsland(350, 280, { top: 8, right: 8, bottom: 8, left: 8 });
+  const mapX = x => 175 + (x - mapFit.x) * mapFit.zoom;
+  const mapY = y => 140 + (y - mapFit.y) * mapFit.zoom;
+  c.drawImage(ground, (750 + b.left) * terrainScale, (600 + b.top) * terrainScale,
+    (b.right - b.left) * terrainScale, (b.bottom - b.top) * terrainScale,
+    mapX(b.left), mapY(b.top), (b.right - b.left) * mapFit.zoom, (b.bottom - b.top) * mapFit.zoom);
   for (const p of [...houses, s]) {
     c.fillStyle =
       p === s ? "white" : s.done.includes(p.id) ? "#007458" : "#ffc532";
     c.beginPath();
-    c.arc(175 + (p.x * 7) / 18, 140 + (p.y * 7) / 18, p === s ? 6 : 4, 0, 7);
+    c.arc(mapX(p.x), mapY(p.y), p === s ? 6 : 4, 0, 7);
     c.fill();
     c.stroke();
   }
@@ -924,7 +933,7 @@ function fail() {
       s.caughtAt +
       ".</p><p>" +
       s.done.length +
-      ' / 8 gifts delivered</p><div id="error" class="error"></div><button class="primary" id="start">Try again</button><br><button id="back">Main menu</button>',
+      ' / ' + houses.length + ' gifts delivered</p><div id="error" class="error"></div><button class="primary" id="start">Try again</button><br><button id="back">Main menu</button>',
   );
   $("start").onclick = begin;
   $("back").onclick = home;
@@ -984,7 +993,7 @@ async function victory() {
   log = [];
   token = undefined;
   submission = undefined;
-  panel(`<h1>Heist complete</h1><img width="73" src="${source("santa")}" alt=""><p>8 gifts delivered. Nobody saw a thing.</p>
+  panel(`<h1>Heist complete</h1><img width="73" src="${source("santa")}" alt=""><p>${houses.length} gifts delivered. Nobody saw a thing.</p>
   <small>${config.active ? "Your lucky number" : "Sample lucky number"}</small>
   <strong class="ticket">#${number}</strong>
   ${profile ? '<p id="winner"></p>' : ""}
@@ -997,7 +1006,7 @@ async function victory() {
   $("save").onclick = card;
   $("share").onclick = () => {
     const text =
-      "I delivered all 8 gifts in MEXC Christmas Heist" +
+      "I delivered all " + houses.length + " gifts in MEXC Christmas Heist" +
       (config.active ? "! Lucky number #" + number : " demo mode!") +
       " @MEXC_SouthAsia #MEXCChristmasHeist";
     window.open(
@@ -1023,7 +1032,7 @@ function card() {
     ctx.font = "bold 34px monospace";
     ctx.fillStyle = "white";
     ctx.textAlign = "center";
-    ctx.fillText("8 / 8 GIFTS DELIVERED", 640, 355);
+    ctx.fillText(houses.length + " / " + houses.length + " GIFTS DELIVERED", 640, 355);
     ctx.fillText(
       profile ? profile.name + " · @" + profile.handle : "DEMO RUN",
       640,
@@ -1069,7 +1078,7 @@ function status() {
   const h = near(s),
     on = h && phase(s, h) < 150;
   setLabel("place", nearest.name);
-  setLabel("score", String(s.done.length).padStart(2, "0") + " / 8");
+  setLabel("score", String(s.done.length).padStart(2, "0") + " / " + houses.length);
   setLabel(
     "hint",
     state === "count"
@@ -1081,7 +1090,7 @@ function status() {
             (Math.ceil((150 - (phase(s, h) % 150)) / 5) / 10).toFixed(1) +
             "s"
         : s.t < 145
-          ? "8 houses. Stay unseen."
+          ? houses.length + " houses. Stay unseen."
           : "",
   );
   $("hint").style.color =
@@ -1095,6 +1104,20 @@ let density = 1,
   slowFrames = 0,
   fastFrames = 0,
   quality = 1;
+let fittedView, fitWidth, fitHeight;
+function gameView(width, height) {
+  if (!fittedView || width !== fitWidth || height !== fitHeight) {
+    const style = getComputedStyle(hud);
+    fittedView = fitIsland(width, height, {
+      top: parseFloat(style.paddingTop), right: parseFloat(style.paddingRight),
+      bottom: parseFloat(style.paddingBottom), left: parseFloat(style.paddingLeft),
+    });
+    fitWidth = width;
+    fitHeight = height;
+  }
+  return fittedView;
+}
+addEventListener("resize", () => { fittedView = undefined; });
 function frame(time) {
   now = time;
   // Match the CSS dynamic viewport when mobile browser bars expand or collapse.
@@ -1125,18 +1148,10 @@ function frame(time) {
     requestAnimationFrame(frame);
     return;
   }
-  const z = inGame
-    ? Math.max(
-        1,
-        Math.min(
-          viewportWidth / (viewportWidth <= 760 ? 330 : 278),
-          viewportHeight / 80,
-          Math.max(2, Math.round(viewportHeight / 320)),
-        ),
-      )
-    : viewportHeight / 288;
-  W = Math.max(1, Math.round(viewportWidth / z));
-  H = Math.max(1, Math.round(viewportHeight / z));
+  const view = inGame ? gameView(viewportWidth, viewportHeight) : null;
+  const z = view ? view.zoom : viewportHeight / 288;
+  W = viewportWidth / z;
+  H = viewportHeight / z;
   // Adjust only the backing store. The world and the simulation stay fixed.
   if (inGame && dt > 22 && dt < 90) {
     slowFrames++;
@@ -1158,7 +1173,7 @@ function frame(time) {
     z * Math.min(2, globalThis.devicePixelRatio || 1),
     Math.sqrt(2400000 / (W * H)),
   );
-  density = Math.max(1, Math.round(target * quality * 4) / 4);
+  density = Math.max(0.25, Math.round(target * quality * 4) / 4);
   const rw = Math.round(W * density),
     rh = Math.round(H * density);
   if (canvas.width !== rw || canvas.height !== rh) {
@@ -1185,20 +1200,8 @@ function frame(time) {
         acc -= 20;
       }
     }
-    camX +=
-      (Math.max(
-        Math.min(0, W / 2 - 750),
-        Math.min(Math.max(0, 750 - W / 2), s.x),
-      ) -
-        camX) *
-      0.17;
-    camY +=
-      (Math.max(
-        Math.min(0, H / 2 - 600),
-        Math.min(Math.max(0, 600 - H / 2), s.y),
-      ) -
-        camY) *
-      0.17;
+    camX = view.x;
+    camY = view.y;
     if (W >= 1500 || H >= 1200) box(0, 0, W, H, "#0b3167");
     world();
     weather();
@@ -1216,7 +1219,7 @@ function frame(time) {
             : "The heist begins"
           : state === "caught"
             ? "Caught"
-            : "8 / 8",
+            : houses.length + " / " + houses.length,
         W / 2,
         H / 2 - 39,
       );
