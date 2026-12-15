@@ -60,8 +60,7 @@ const names = [
   ...Array.from({ length: 5 }, (_, i) => "cabin" + i),
 ];
 const loading = $("loading");
-loading.max = names.length;
-loading.value = 0;
+let loadedImages = 0;
 const source = (n) => globalThis.heistArt?.[n] ?? "art/" + n + ".png";
 async function init() {
   const settings = globalThis.heistArt
@@ -77,12 +76,16 @@ async function init() {
       img.src = source(n);
       await img.decode();
       art[n] = img;
-      loading.value++;
+      const progress = Math.round(++loadedImages / names.length * 100);
+      loading.setAttribute("aria-valuenow", progress);
+      loading.firstElementChild.style.width = progress + "%";
     }),
   ]);
   if (!loaded?.details || typeof loaded.active !== "boolean")
     throw Error("Incomplete configuration");
   config = loaded;
+  ground = terrain();
+  loading.hidden = true;
   previewDetails();
   home();
   requestAnimationFrame(frame);
@@ -316,7 +319,7 @@ function terrain() {
   ctx = prev;
   return bg;
 }
-const ground = terrain();
+let ground;
 function prop(x, y, n) {
   if (n === 0) return lamp(x, y);
   if (n === 1) {
@@ -549,7 +552,7 @@ function home() {
     source("CHRISTMAS") +
     '" alt="Christmas"><img class="gold" src="' +
     source("HEIST") +
-    '" alt="Heist"><p>8 houses. One island. 8 gifts. Don’t get caught.</p></div><button class="primary" id="accept">Accept the mission</button>';
+    '" alt="Heist"><p>8 houses. One island. 8 gifts.<span>Don’t get caught.</span></p></div><button class="primary" id="accept">Accept the mission</button>';
   $("accept").onclick = () => campaign();
 }
 const fields = {
@@ -1094,10 +1097,13 @@ let density = 1,
   quality = 1;
 function frame(time) {
   now = time;
+  // Match the CSS dynamic viewport when mobile browser bars expand or collapse.
+  const viewportWidth = canvas.clientWidth || innerWidth,
+    viewportHeight = canvas.clientHeight || innerHeight;
   const dt = Math.max(0, Math.min(100, time - last));
   last = time;
   const inGame = ["count", "play", "map", "caught", "won"].includes(state);
-  if (!inGame && state !== "home" && time - lastPanelPaint < 33) {
+  if (!inGame && time - lastPanelPaint < 33) {
     requestAnimationFrame(frame);
     return;
   }
@@ -1106,16 +1112,16 @@ function frame(time) {
   if (
     state === "map" &&
     W === lastMapWidth &&
-    innerHeight === lastMapHeight &&
-    innerWidth === lastWindowWidth
+    viewportHeight === lastMapHeight &&
+    viewportWidth === lastWindowWidth
   ) {
     requestAnimationFrame(frame);
     return;
   }
   lastMapWidth = state === "map" ? W : null;
-  lastMapHeight = innerHeight;
-  lastWindowWidth = innerWidth;
-  if (!innerWidth || !innerHeight) {
+  lastMapHeight = viewportHeight;
+  lastWindowWidth = viewportWidth;
+  if (!viewportWidth || !viewportHeight) {
     requestAnimationFrame(frame);
     return;
   }
@@ -1123,14 +1129,14 @@ function frame(time) {
     ? Math.max(
         1,
         Math.min(
-          innerWidth / 278,
-          innerHeight / 80,
-          Math.max(2, Math.round(innerHeight / 320)),
+          viewportWidth / (viewportWidth <= 760 ? 330 : 278),
+          viewportHeight / 80,
+          Math.max(2, Math.round(viewportHeight / 320)),
         ),
       )
-    : innerHeight / 288;
-  W = Math.max(1, Math.round(innerWidth / z));
-  H = Math.round(innerHeight / z);
+    : viewportHeight / 288;
+  W = Math.max(1, Math.round(viewportWidth / z));
+  H = Math.max(1, Math.round(viewportHeight / z));
   // Adjust only the backing store. The world and the simulation stay fixed.
   if (inGame && dt > 22 && dt < 90) {
     slowFrames++;
@@ -1259,30 +1265,51 @@ function stick(e) {
   const r = pad.getBoundingClientRect(),
     x = e.clientX - r.left - r.width / 2,
     y = e.clientY - r.top - r.height / 2,
-    l = Math.max(1, Math.hypot(x, y) / 32);
-  joy =
-    (x / l > 12 ? 1 : x / l < -12 ? 2 : 0) |
-    (y / l > 12 ? 4 : y / l < -12 ? 8 : 0);
+    distance = Math.hypot(x, y),
+    radius = r.width * 0.28,
+    l = Math.max(1, distance / radius),
+    scale = (pad.clientWidth || r.width) / r.width;
+  // A circular dead zone and eight equal direction sectors work at every size.
+  const threshold = distance * Math.sin(Math.PI / 8);
+  joy = distance < r.width * 0.07 ? 0 :
+    (x > threshold ? 1 : x < -threshold ? 2 : 0) |
+    (y > threshold ? 4 : y < -threshold ? 8 : 0);
   pad.firstElementChild.style.transform =
-    "translate(" + x / l + "px," + y / l + "px)";
+    "translate(" + x / l * scale + "px," + y / l * scale + "px)";
 }
 pad.onpointerdown = (e) => {
+  e.preventDefault();
+  if (e.pointerType === "mouse" && e.button !== 0) return;
   if (state !== "play" || stickPointer !== null) return;
   stickPointer = e.pointerId;
   pad.setPointerCapture(e.pointerId);
   stick(e);
 };
 pad.onpointermove = (e) => {
-  if (state === "play" && e.pointerId === stickPointer && pad.hasPointerCapture(e.pointerId)) stick(e);
+  e.preventDefault();
+  if (state === "play" && e.pointerId === stickPointer) stick(e);
 };
-pad.onlostpointercapture = (e) => {
+function releaseStick(e) {
   if (e.pointerId !== stickPointer) return;
   stickPointer = null;
   joy = 0;
   pad.firstElementChild.style.transform = "";
-};
-$("give").onclick = () => {
+  if (pad.hasPointerCapture(e.pointerId)) pad.releasePointerCapture(e.pointerId);
+}
+pad.onpointerup = releaseStick;
+pad.onpointercancel = releaseStick;
+pad.onlostpointercapture = releaseStick;
+hud.oncontextmenu = (e) => e.preventDefault();
+hud.onselectstart = (e) => e.preventDefault();
+const give = $("give");
+give.onpointerdown = (e) => {
+  e.preventDefault();
+  if (e.pointerType === "mouse" && e.button !== 0) return;
   if (state === "play") action = true;
+};
+give.onclick = (e) => {
+  // Keyboard and assistive activation; pointer presses already delivered above.
+  if (e.detail === 0 && state === "play") action = true;
 };
 init().catch((e) => {
   menu.innerHTML =

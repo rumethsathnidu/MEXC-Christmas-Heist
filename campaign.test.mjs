@@ -20,6 +20,7 @@ test("two-step X gate, editable post, demo and official entry separation", async
         value: "",
         checked: false,
         focus: noop,
+        setAttribute: noop,
         captures: new Set(),
         getBoundingClientRect: () => ({ left: 0, top: 0, width: 112, height: 112 }),
         setPointerCapture(id) { this.captures.add(id); },
@@ -61,7 +62,9 @@ test("two-step X gate, editable post, demo and official entry separation", async
       `
  await init()
  assert.equal(state,"home")
- assert.equal(loading.value,names.length)
+ assert.equal(loadedImages,names.length)
+ assert.equal(loading.hidden,true)
+ assert.equal(loading.firstElementChild.style.width,"100%")
  $("accept").onclick()
  assert.doesNotMatch(menu.innerHTML,/Demo game|No prize entry|Campaign details|id="edit"/)
  $("back").onclick()
@@ -96,18 +99,54 @@ test("two-step X gate, editable post, demo and official entry separation", async
  await $("start").onclick()
  assert.equal(state,"count")
  state="play"
- pad.onpointerdown({pointerId:1,clientX:100,clientY:56})
+ pad.onpointerdown({pointerId:1,clientX:100,clientY:56,preventDefault(){}})
  assert.equal(joy,1)
- pad.onpointerdown({pointerId:2,clientX:0,clientY:56})
+ pad.onpointerdown({pointerId:2,clientX:0,clientY:56,preventDefault(){}})
  assert.equal(joy,1)
  mapView()
  assert.equal(pad.hasPointerCapture(1),false)
- pad.onpointermove({pointerId:1,clientX:100,clientY:56})
+ pad.onpointermove({pointerId:1,clientX:100,clientY:56,preventDefault(){}})
  assert.equal(joy,0)
  acc=19
  mapView()
  assert.equal(acc,0)
  assert.equal(joy,0)
+ let prevented=0
+ const touch=(id,x,y)=>({pointerId:id,pointerType:"touch",clientX:x,clientY:y,preventDefault(){prevented++}})
+ const originalBounds=pad.getBoundingClientRect
+ for(const size of [88,112]){
+  pad.getBoundingClientRect=()=>({left:0,top:0,width:size,height:size})
+  for(const [x,y,key] of [[1,0,1],[-1,0,2],[0,1,4],[0,-1,8],[1,1,5],[-1,1,6],[1,-1,9],[-1,-1,10]]){
+   pad.onpointerdown(touch(3,size*(.5+x*.35),size*(.5+y*.35)))
+   assert.equal(joy,key)
+   pad.onpointerup(touch(3,0,0))
+   assert.equal(joy,0)
+   assert.equal(pad.hasPointerCapture(3),false)
+  }
+  pad.onpointerdown(touch(3,size*.52,size*.52))
+  assert.equal(joy,0,"center dead zone")
+  pad.onpointermove(touch(3,size,size/2))
+  assert.equal(joy,1)
+  give.onpointerdown(touch(4,0,0))
+  assert.equal(action,true,"gift fires while movement touch is held")
+  assert.equal(joy,1)
+  action=false
+  give.onclick({detail:1})
+  assert.equal(action,false,"release click must not deliver twice")
+  give.onclick({detail:0})
+  assert.equal(action,true,"keyboard activation remains available")
+  action=false
+  pad.onpointercancel(touch(4,0,0))
+  assert.equal(joy,1,"unrelated touch cancellation leaves movement intact")
+  pad.onpointercancel(touch(3,0,0))
+  assert.equal(joy,0)
+  pad.onpointermove(touch(3,size,0))
+  assert.equal(joy,0,"cancelled touch cannot resume movement")
+ }
+ pad.getBoundingClientRect=originalBounds
+ hud.oncontextmenu({preventDefault(){prevented++}})
+ hud.onselectstart({preventDefault(){prevented++}})
+ assert.ok(prevented>=24)
  keydown({key:"d"});tick();assert.ok(s.x>0)
  keydown({key:"m"});assert.equal(state,"map")
  assert.equal(keys.size,0)

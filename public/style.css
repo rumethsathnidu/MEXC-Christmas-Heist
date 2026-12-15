@@ -14,6 +14,13 @@
   --blue: #2465e8;
   --muted: #bdd3ef;
   --mono: ui-monospace, Menlo, Consolas, monospace;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 body {
   margin: 0;
@@ -22,7 +29,10 @@ body {
   font: 500 16px/1.5 system-ui;
   text-align: center;
   overflow: hidden;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
   font-variant-numeric: tabular-nums;
 }
 #scene,
@@ -32,10 +42,25 @@ main,
   inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
 }
 #scene,
 #hud {
   touch-action: none;
+}
+#hud, #hud *, #scene, .home, .home *, header, header * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input, textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+button, a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 img,
 .demo {
@@ -129,7 +154,13 @@ main {
   margin: 8px 0 0;
   font: 600 clamp(12px, min(3.6vw, 2.3dvh), 24px)/1.4 var(--mono);
   text-shadow: 0 2px #071633;
-  white-space: nowrap;
+  width: 100%;
+  max-width: 36ch;
+  white-space: normal;
+  text-wrap: balance;
+}
+.home p span {
+  display: block;
 }
 .primary {
   background: var(--blue);
@@ -147,6 +178,7 @@ main {
   top: 89%;
   transform: translateY(-50%);
   white-space: nowrap;
+  max-width: calc(100% - 2 * var(--edge));
 }
 main:has(.panel) {
   padding: calc(var(--top) + 56px) 16px var(--bottom);
@@ -222,13 +254,19 @@ input:not([type="checkbox"]) {
   font-size: 16px;
   margin-top: 4px;
 }
-progress {
-  accent-color: #3378ff;
-  width: 100%;
-  height: 8px;
-}
 #loading {
   width: 192px;
+  height: 8px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #243d62;
+}
+#loading span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #78c9ff;
+  border-radius: inherit;
 }
 .demo {
   width: 100%;
@@ -289,12 +327,15 @@ progress {
   bottom: calc(var(--bottom) + 8px);
   background: #08163588;
   border: 2px solid #d6eaff;
+  touch-action: none;
 }
 #pad i {
   position: absolute;
-  inset: 32px;
+  inset: 29%;
   background: #cee8ffce;
   border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
 }
 #give {
   left: auto;
@@ -321,8 +362,10 @@ progress {
 @media (max-width: 760px) {
   #place {
     top: calc(var(--top) + 52px);
-    font-size: 13px;
-    min-height: 36px;
+    font-size: 11px;
+    min-height: 28px;
+    padding: 4px 10px;
+    background: #091d3bbd;
   }
   .panel {
     padding: 16px;
@@ -332,10 +375,10 @@ progress {
     padding: 8px 12px;
   }
   .home p {
-    font-size: min(3.6vw, 2.4dvh);
+    font-size: clamp(12px, 3.4vw, 16px);
   }
 }
-@media (pointer: coarse), (max-width: 760px) {
+@media (any-pointer: coarse), (max-width: 760px) {
   #give,
   #pad {
     display: flex;
@@ -343,6 +386,8 @@ progress {
   #hint {
     bottom: calc(var(--bottom) + 132px);
     font-size: 14px;
+    max-width: calc(100% - 2 * var(--edge));
+    white-space: normal;
   }
 }
 @media (max-aspect-ratio: 1/1) {
@@ -382,8 +427,8 @@ progress {
     padding: 8px;
   }
   #pad {
-    transform: scale(0.8);
-    transform-origin: left bottom;
+    width: 88px;
+    height: 88px;
   }
   #give {
     width: 72px;
