@@ -75,7 +75,7 @@ header {
   inset: var(--top) var(--edge) auto;
   display: flex;
   align-items: center;
-  z-index: 3;
+  z-index: 5;
   pointer-events: none;
 }
 header img {
@@ -431,7 +431,7 @@ input:not([type="checkbox"]) {
   }
   main:has(.panel) {
     z-index: 4;
-    padding: 12px;
+    padding: calc(var(--top) + 56px) 12px 12px;
   }
   #place {
     display: none;

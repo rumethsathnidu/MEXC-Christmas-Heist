@@ -481,7 +481,7 @@ function world() {
   ctx.restore();
 }
 function tone(f, d = 0.35, delay = 0, v = 0.06) {
-  if (muted || !audio) return;
+  if (muted || !audio || audio.state !== "running") return;
   const o = audio.createOscillator(),
     g = audio.createGain(),
     t = audio.currentTime + delay;
@@ -495,6 +495,8 @@ function tone(f, d = 0.35, delay = 0, v = 0.06) {
 }
 function icon() {
   sound.ariaPressed = String(!muted);
+  sound.setAttribute("aria-label", muted ? "Turn sound on" :
+    audio?.state === "running" ? "Turn sound off" : "Resume sound");
   sound.innerHTML =
     '<svg width="24" height="24" viewBox="0 0 24 24"><path fill="white" d="M2 9h5l6-5v16l-6-5H2Z"/><path stroke="white" stroke-width="2" fill="none" d="' +
     (muted ? "M16 9l6 6m0-6-6 6" : "M16 8q4 4 0 8m3-11q7 7 0 14") +
@@ -502,19 +504,37 @@ function icon() {
 }
 icon();
 let note = 0;
+function resumeAudio() {
+  if (muted || !audio || document.hidden || audio.state === "running") return;
+  // Call resume synchronously inside the tap/key event for mobile autoplay rules.
+  try {
+    audio.resume().then(icon, icon);
+  } catch {
+    icon();
+  }
+}
+addEventListener("pointerup", (e) => {
+  if (!e.target?.closest?.("#sound")) resumeAudio();
+});
 sound.onclick = () => {
-  if (!globalThis.AudioContext) {
+  const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (!Audio) {
     sound.hidden = true;
     return;
   }
   if (!audio) {
-    audio = new AudioContext();
+    audio = new Audio();
+    audio.onstatechange = icon;
     masterGain = audio.createGain();
     masterGain.connect(audio.destination);
   }
+  if (!muted && audio.state !== "running") {
+    resumeAudio();
+    return;
+  }
   muted = !muted;
   masterGain.gain.setValueAtTime(muted ? 0 : 1, audio.currentTime);
-  if (!muted) audio.resume();
+  if (!muted) resumeAudio();
   icon();
   clearInterval(music);
   if (!muted) {
@@ -1247,6 +1267,7 @@ function frame(time) {
   requestAnimationFrame(frame);
 }
 addEventListener("keydown", (e) => {
+  if (!e.target?.closest?.("#sound")) resumeAudio();
   const k = e.key.toLowerCase();
   if (
     state === "home" &&
@@ -1273,10 +1294,10 @@ addEventListener("visibilitychange", () => {
   if (document.hidden) {
     clear();
     if (state === "play" || state === "count") mapView();
-    audio?.suspend();
+    audio?.suspend().catch(() => {});
   } else {
     last = performance.now();
-    if (!muted) audio?.resume();
+    resumeAudio();
   }
 });
 const pad = $("pad");

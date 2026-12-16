@@ -67,9 +67,16 @@ test(`${format}: campaign, responsive layouts, controls and submission`, async (
     audioNodes: [],
     AudioContext: class {
       currentTime = 0;
+      state = "suspended";
+      resumes = 0;
       destination = {};
-      resume() {}
-      suspend() {}
+      resume() {
+        this.resumes++;
+        if (this.blocked) return Promise.reject(Error("Gesture required"));
+        this.state = "running";
+        return Promise.resolve();
+      }
+      suspend() { this.state = "suspended"; return Promise.resolve(); }
       createGain() {
         const node = { gain: {
           value: 1,
@@ -110,6 +117,26 @@ test(`${format}: campaign, responsive layouts, controls and submission`, async (
   while(node){if(node.gain?.value===0)silent=true;node=node.output}
   assert.ok(silent,"muting also silences tones already scheduled")
  }
+ sound.onclick()
+ audio.state="interrupted"
+ const beforeInterrupt=audioNodes.length
+ tone(440)
+ assert.equal(audioNodes.length,beforeInterrupt,"interrupted audio must not queue tones")
+ audio.blocked=true
+ resumeAudio()
+ await Promise.resolve()
+ assert.equal(audio.state,"interrupted")
+ audio.blocked=false
+ pointerup({})
+ assert.equal(audio.state,"running","a fresh mobile tap recovers interrupted music")
+ audio.state="interrupted"
+ sound.onclick()
+ assert.equal(audio.state,"running")
+ assert.equal(muted,false,"the sound button retries blocked playback")
+ sound.onclick()
+ const beforeMuted=audio.resumes
+ pointerup({})
+ assert.equal(audio.resumes,beforeMuted,"game taps respect explicit mute")
  $("accept").onclick()
  assert.doesNotMatch(menu.innerHTML,/Demo game|No prize entry|Campaign details|id="edit"/)
  $("back").onclick()
