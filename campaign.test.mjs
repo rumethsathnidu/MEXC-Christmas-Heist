@@ -66,10 +66,13 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
     AbortSignal,
     requests: [],
     audioNodes: [],
+    navigator: { audioSession: { type: "auto" } },
+    unlockSources: [],
     autoplayBlocked,
     intervalStarts: 0,
     AudioContext: class {
       currentTime = 0;
+      sampleRate = 48000;
       state = "suspended";
       resumes = 0;
       blocked = autoplayBlocked;
@@ -81,6 +84,13 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
         return Promise.resolve();
       }
       suspend() { this.state = "suspended"; return Promise.resolve(); }
+      createBuffer() { return {}; }
+      createBufferSource() {
+        const source = { connect: noop, disconnect: noop,
+          start() { this.started = true; } };
+        env.unlockSources.push(source);
+        return source;
+      }
       createGain() {
         const node = { gain: {
           value: 1,
@@ -115,13 +125,15 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
  assert.equal(muted,false,"music is enabled automatically on load")
  assert.equal(audio.resumes,1,"loading attempts playback without a sound-button tap")
  assert.equal(intervalStarts,1)
+ assert.equal(navigator.audioSession.type,"playback","Safari uses the music playback session")
  if(autoplayBlocked){
   assert.equal(audio.state,"suspended")
   musicTick()
   assert.equal(note,0,"blocked autoplay does not skip through the melody")
   assert.equal(audioNodes.length,0)
   audio.blocked=false
-  pointerup({})
+  touchend({})
+  assert.ok(unlockSources.at(-1).started,"native touch activation starts an audio source")
  }
  assert.equal(audio.state,"running")
  musicTick()
@@ -131,6 +143,7 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
  tone(440,.3,3)
  sound.onclick()
  assert.equal(muted,true)
+ assert.equal(navigator.audioSession.type,"auto","muting releases the playback session")
  for(const oscillator of audioNodes){
   let node=oscillator, silent=false
   while(node){if(node.gain?.value===0)silent=true;node=node.output}
@@ -152,6 +165,21 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
  sound.onclick()
  assert.equal(audio.state,"running")
  assert.equal(muted,false,"the sound button retries blocked playback")
+ const normalResume=audio.resume.bind(audio)
+ let finishResume
+ audio.state="suspended"
+ audio.resume=()=>new Promise(resolve=>{finishResume=()=>{audio.state="running";resolve()}})
+ const beforeAsync=audioNodes.length
+ touchend({})
+ assert.equal(audio.state,"suspended","mobile resume can resolve asynchronously")
+ assert.ok(unlockSources.at(-1).started,"unlock source starts before resume resolves")
+ musicTick()
+ assert.equal(audioNodes.length,beforeAsync,"music waits for the audio device")
+ finishResume()
+ await Promise.resolve()
+ musicTick()
+ assert.ok(audioNodes.length>beforeAsync,"music starts after asynchronous unlock")
+ audio.resume=normalResume
  sound.onclick()
  const beforeMuted=audio.resumes
  pointerup({})

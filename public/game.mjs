@@ -497,26 +497,49 @@ function icon() {
   sound.ariaPressed = String(!muted);
   sound.setAttribute("aria-label", muted ? "Turn sound on" :
     audio?.state === "running" ? "Turn sound off" : "Resume sound");
-  sound.innerHTML =
+  const markup =
     '<svg width="24" height="24" viewBox="0 0 24 24"><path fill="white" d="M2 9h5l6-5v16l-6-5H2Z"/><path stroke="white" stroke-width="2" fill="none" d="' +
     (muted ? "M16 9l6 6m0-6-6 6" : "M16 8q4 4 0 8m3-11q7 7 0 14") +
     '"/></svg>';
+  // Do not replace the tapped SVG while Safari dispatches the ensuing click.
+  if (sound.innerHTML !== markup) sound.innerHTML = markup;
 }
 icon();
 let note = 0;
-function resumeAudio() {
-  if (muted || !audio || document.hidden || audio.state === "running") return;
+function audioSession(type) {
+  // Safari can route Web Audio as ambient sound, which follows Silent Mode.
+  // Declare this soundtrack as media playback on browsers supporting the API.
+  try {
+    const session = globalThis.navigator?.audioSession;
+    if (session && session.type !== type) session.type = type;
+  } catch {}
+}
+function resumeAudio(gesture = false) {
+  if (muted || !audio || document.hidden) return;
+  audioSession("playback");
+  if (audio.state === "running") return;
   // Call resume synchronously inside the tap/key event for mobile autoplay rules.
   try {
     audio.resume().then(icon, icon);
+    if (gesture) {
+      // Start a source in the gesture too; do not wait for resume's promise.
+      const unlock = audio.createBufferSource();
+      unlock.buffer = audio.createBuffer(1, 1, audio.sampleRate);
+      unlock.connect(masterGain);
+      unlock.onended = () => unlock.disconnect();
+      unlock.start();
+    }
   } catch {
     icon();
   }
 }
-addEventListener("pointerup", (e) => {
-  if (!e.target?.closest?.("#sound")) resumeAudio();
-});
-sound.onclick = () => {
+function unlockAudio(e) {
+  if (!e.target?.closest?.("#sound")) resumeAudio(true);
+}
+// Native touchend covers Safari's touch activation, including prevented clicks.
+for (const event of ["pointerup", "touchend", "click"])
+  addEventListener(event, unlockAudio, { capture: true, passive: true });
+sound.onclick = (event) => {
   const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!Audio) {
     sound.hidden = true;
@@ -529,12 +552,13 @@ sound.onclick = () => {
     masterGain.connect(audio.destination);
   }
   if (!muted && audio.state !== "running") {
-    resumeAudio();
+    resumeAudio(Boolean(event));
     return;
   }
   muted = !muted;
   masterGain.gain.setValueAtTime(muted ? 0 : 1, audio.currentTime);
-  if (!muted) resumeAudio();
+  if (!muted) resumeAudio(Boolean(event));
+  else audioSession("auto");
   icon();
   clearInterval(music);
   if (!muted) {
@@ -1266,7 +1290,7 @@ function frame(time) {
   requestAnimationFrame(frame);
 }
 addEventListener("keydown", (e) => {
-  if (!e.target?.closest?.("#sound")) resumeAudio();
+  unlockAudio(e);
   const k = e.key.toLowerCase();
   if (
     state === "home" &&
@@ -1294,6 +1318,7 @@ addEventListener("visibilitychange", () => {
     clear();
     if (state === "play" || state === "count") mapView();
     audio?.suspend().catch(() => {});
+    audioSession("auto");
   } else {
     last = performance.now();
     resumeAudio();
