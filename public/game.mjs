@@ -1051,24 +1051,24 @@ async function victory() {
   ${profile ? '<p id="winner"></p>' : ""}
   <small>${config.active ? "Subject to organizer verification." : "Demo only · No official entry or prize"}</small>
   <button id="save">Download card</button><button id="share">Share on X</button>
+  <button id="share-image" hidden>Share image…</button>
   <small id="share-status" role="status">Preparing your result image…</small>
   <button id="back">Main menu</button>`);
   if (profile) $("winner").textContent = profile.name + " · @" + profile.handle;
   $("back").onclick = home;
-  const save = $("save"), share = $("share"), hint = $("share-status");
+  const save = $("save"), share = $("share"), imageShare = $("share-image"), hint = $("share-status");
   const text =
     "I delivered all " + village.houses.length + " gifts in MEXC Christmas Heist" +
     (config.active ? "! Lucky number #" + number : " demo mode!") +
     " @MEXC_SouthAsia #MEXCChristmasHeist";
   let file, canShareImage = false;
-  const fallbackHint = "Your image will download. Attach it to your post on X.";
+  const fallbackHint = "Download your card, then choose Share on X and attach the image to your post.";
   function openX() {
-    if (file) downloadCard(file);
-    hint.textContent = file ? fallbackHint : "Download the card and attach it to your post on X.";
-    window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text), "_blank", "noopener");
+    hint.textContent = "Attach your downloaded card in X. If you haven’t saved it yet, return here and choose Download card.";
+    window.open("https://x.com/intent/tweet?text=" + encodeURIComponent(text), "_blank", "noopener");
   }
   async function prepareCard() {
-    save.disabled = share.disabled = true;
+    save.disabled = imageShare.disabled = true;
     try {
       const blob = await new Promise((resolve, reject) => {
         cardCanvas().toBlob(blob => blob ? resolve(blob) : reject(Error("No image")), "image/png");
@@ -1079,34 +1079,37 @@ async function victory() {
       } catch {
         canShareImage = false;
       }
+      imageShare.hidden = !canShareImage;
       hint.textContent = canShareImage
-        ? "Choose X in the share sheet to share your result image. If X is missing, download the card and attach it on X."
+        ? "Share image opens your device’s app picker. Or download the card, choose Share on X, and attach it there."
         : fallbackHint;
       save.textContent = "Download card";
     } catch {
       hint.textContent = "Could not prepare your image. Retry the download or share the text on X.";
       save.textContent = "Retry download";
     } finally {
-      save.disabled = share.disabled = false;
+      save.disabled = imageShare.disabled = false;
     }
   }
   save.onclick = async () => {
     if (!file) await prepareCard();
     if (file) downloadCard(file);
   };
-  share.onclick = async () => {
-    if (!canShareImage) return openX();
-    share.disabled = true;
+  share.onclick = openX;
+  imageShare.onclick = async () => {
+    if (!canShareImage) return;
+    imageShare.disabled = true;
     try {
       // The image is ready before the click, preserving browser user activation.
       await navigator.share({ files: [file], text });
     } catch (error) {
       if (error.name !== "AbortError") {
         canShareImage = false;
-        hint.textContent = "Image sharing is unavailable. Tap Share on X again to download the card and open X.";
+        imageShare.hidden = true;
+        hint.textContent = "Image sharing is unavailable. Download the card, then choose Share on X and attach it.";
       }
     } finally {
-      share.disabled = false;
+      imageShare.disabled = false;
     }
   };
   await prepareCard();
