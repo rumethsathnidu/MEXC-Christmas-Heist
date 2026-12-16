@@ -1802,24 +1802,67 @@ async function victory() {
   ${profile ? '<p id="winner"></p>' : ""}
   <small>${config.active ? "Subject to organizer verification." : "Demo only · No official entry or prize"}</small>
   <button id="save">Download card</button><button id="share">Share on X</button>
-  <small>Attach your downloaded card to the post on X.</small>
+  <small id="share-status" role="status">Preparing your result image…</small>
   <button id="back">Main menu</button>`);
   if (profile) $("winner").textContent = profile.name + " · @" + profile.handle;
   $("back").onclick = home;
-  $("save").onclick = card;
-  $("share").onclick = () => {
-    const text =
-      "I delivered all " + village.houses.length + " gifts in MEXC Christmas Heist" +
-      (config.active ? "! Lucky number #" + number : " demo mode!") +
-      " @MEXC_SouthAsia #MEXCChristmasHeist";
-    window.open(
-      "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text),
-      "_blank",
-      "noopener",
-    );
+  const save = $("save"), share = $("share"), hint = $("share-status");
+  const text =
+    "I delivered all " + village.houses.length + " gifts in MEXC Christmas Heist" +
+    (config.active ? "! Lucky number #" + number : " demo mode!") +
+    " @MEXC_SouthAsia #MEXCChristmasHeist";
+  let file, canShareImage = false;
+  const fallbackHint = "Your image will download. Attach it to your post on X.";
+  function openX() {
+    if (file) downloadCard(file);
+    hint.textContent = file ? fallbackHint : "Download the card and attach it to your post on X.";
+    window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text), "_blank", "noopener");
+  }
+  async function prepareCard() {
+    save.disabled = share.disabled = true;
+    try {
+      const blob = await new Promise((resolve, reject) => {
+        cardCanvas().toBlob(blob => blob ? resolve(blob) : reject(Error("No image")), "image/png");
+      });
+      file = new File([blob], "MEXC-Christmas-Heist.png", { type: "image/png" });
+      try {
+        canShareImage = !!(navigator.share && navigator.canShare?.({ files: [file] }));
+      } catch {
+        canShareImage = false;
+      }
+      hint.textContent = canShareImage
+        ? "Choose X in the share sheet to share your result image. If X is missing, download the card and attach it on X."
+        : fallbackHint;
+      save.textContent = "Download card";
+    } catch {
+      hint.textContent = "Could not prepare your image. Retry the download or share the text on X.";
+      save.textContent = "Retry download";
+    } finally {
+      save.disabled = share.disabled = false;
+    }
+  }
+  save.onclick = async () => {
+    if (!file) await prepareCard();
+    if (file) downloadCard(file);
   };
+  share.onclick = async () => {
+    if (!canShareImage) return openX();
+    share.disabled = true;
+    try {
+      // The image is ready before the click, preserving browser user activation.
+      await navigator.share({ files: [file], text });
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        canShareImage = false;
+        hint.textContent = "Image sharing is unavailable. Tap Share on X again to download the card and open X.";
+      }
+    } finally {
+      share.disabled = false;
+    }
+  };
+  await prepareCard();
 }
-function card() {
+function cardCanvas() {
   const c = document.createElement("canvas");
   c.width = 3840;
   c.height = 2160;
@@ -1855,21 +1898,16 @@ function card() {
   } finally {
     ctx = prev;
   }
-  const button = $("save");
-  button.disabled = true;
-  c.toBlob((blob) => {
-    button.disabled = false;
-    if (!blob) {
-      button.textContent = "Retry download";
-      return;
-    }
-    const a = document.createElement("a");
-    a.download = "MEXC-Christmas-Heist.png";
-    a.href = URL.createObjectURL(blob);
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  }, "image/png");
+  return c;
 }
+function downloadCard(blob) {
+  const a = document.createElement("a");
+  a.download = "MEXC-Christmas-Heist.png";
+  a.href = URL.createObjectURL(blob);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
 function setLabel(id, value) {
   const el = $(id);
   if (el.textContent !== value) el.textContent = value;
