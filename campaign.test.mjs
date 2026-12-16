@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 for (const format of ["standalone", "modules"])
-test(`${format}: campaign, responsive layouts, controls and submission`, async () => {
+for (const autoplayBlocked of [false, true])
+test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign, responsive layouts, controls and submission`, async () => {
   const source = format === "standalone"
     ? readFileSync("Christmas-Heist.html", "utf8")
         .split('<script type="module">')[1].split("</script>")[0]
@@ -65,10 +66,13 @@ test(`${format}: campaign, responsive layouts, controls and submission`, async (
     AbortSignal,
     requests: [],
     audioNodes: [],
+    autoplayBlocked,
+    intervalStarts: 0,
     AudioContext: class {
       currentTime = 0;
       state = "suspended";
       resumes = 0;
+      blocked = autoplayBlocked;
       destination = {};
       resume() {
         this.resumes++;
@@ -92,7 +96,7 @@ test(`${format}: campaign, responsive layouts, controls and submission`, async (
         return node;
       }
     },
-    setInterval: () => 1,
+    setInterval: (callback) => { env.musicTick = callback; return ++env.intervalStarts; },
     clearInterval: noop,
     fetch: async (url) => {
       env.requests.push(url);
@@ -108,7 +112,22 @@ test(`${format}: campaign, responsive layouts, controls and submission`, async (
  assert.equal(loadedImages,names.length)
  assert.equal(loading.hidden,true)
  assert.equal(loading.firstElementChild.style.width,"100%")
- sound.onclick()
+ assert.equal(muted,false,"music is enabled automatically on load")
+ assert.equal(audio.resumes,1,"loading attempts playback without a sound-button tap")
+ assert.equal(intervalStarts,1)
+ if(autoplayBlocked){
+  assert.equal(audio.state,"suspended")
+  musicTick()
+  assert.equal(note,0,"blocked autoplay does not skip through the melody")
+  assert.equal(audioNodes.length,0)
+  audio.blocked=false
+  pointerup({})
+ }
+ assert.equal(audio.state,"running")
+ musicTick()
+ assert.ok(audioNodes.length>0,"music plays once autoplay is allowed or a tap unlocks it")
+ pointerup({})
+ assert.equal(intervalStarts,1,"taps do not create duplicate music loops")
  tone(440,.3,3)
  sound.onclick()
  assert.equal(muted,true)

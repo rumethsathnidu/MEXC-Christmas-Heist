@@ -540,14 +540,13 @@ sound.onclick = () => {
   if (!muted) {
     tone(880);
     music = setInterval(() => {
+      if (muted || document.hidden || audio.state !== "running") return;
       const n = [
         0, 7, 12, 14, 16, 12, 7, 4, -3, 4, 9, 12, 14, 9, 4, 0, -5, 2, 7, 11, 12,
         7, 2, -1, -7, 0, 5, 9, 7, 5, 4, 2,
       ][note++ % 32];
-      if (!document.hidden) {
-        tone(261.63 * 2 ** (n / 12), 1.25, 0, 0.025);
-        if (note % 4 === 1) tone(130.81 * 2 ** (n / 12), 2, 0, 0.035);
-      }
+      tone(261.63 * 2 ** (n / 12), 1.25, 0, 0.025);
+      if (note % 4 === 1) tone(130.81 * 2 ** (n / 12), 2, 0, 0.035);
     }, 385);
   }
 };
@@ -1352,6 +1351,14 @@ give.onclick = (e) => {
   // Keyboard and assistive activation; pointer presses already delivered above.
   if (e.detail === 0 && state === "play") action = true;
 };
+// Request music immediately; blocked autoplay resumes on the first tap or key.
+// Run once before loading so later user mute choices are never overwritten.
+try {
+  sound.onclick();
+} catch {
+  // Audio support must not prevent the village from loading.
+  icon();
+}
 init().catch((e) => {
   menu.innerHTML =
     '<p>Unable to load the village.</p><button id="reload">Retry</button>';
