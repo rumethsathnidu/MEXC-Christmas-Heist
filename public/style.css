@@ -82,6 +82,12 @@ header img {
   width: clamp(112px, 11vw, 164px);
   image-rendering: auto;
 }
+body:has(.home) header img {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  visibility: visible;
+}
 button,
 a,
 input {
@@ -413,7 +419,7 @@ input:not([type="checkbox"]) {
     padding: calc(var(--top) + 56px) calc(var(--edge) + 88px) calc(var(--bottom) + 56px) calc(var(--edge) + 104px);
   }
   .home {
-    top: 6%;
+    top: max(6%, calc(var(--top) + 52px));
     width: min(68dvh, 50vw);
     gap: 0;
   }
