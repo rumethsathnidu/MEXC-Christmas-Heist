@@ -1947,7 +1947,8 @@ function cardCanvas() {
     ctx.font = "28px monospace";
     ctx.fillText(profile ? profile.name + " · @" + profile.handle : "DEMO RUN", 640, 536, 1100);
     ctx.font = "22px monospace";
-    ctx.fillText(config.active ? "Subject to organizer verification." : "Demo only · No official entry or prize", 640, 574);
+    if (!config.active)
+      ctx.fillText("Demo only · No official entry or prize", 640, 574);
     for (const x of [125, 1155]) draw("tree", x, 655, 213);
     santa(640, 700, 80);
     gift(552, 673);
