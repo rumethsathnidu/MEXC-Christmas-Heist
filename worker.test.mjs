@@ -252,3 +252,33 @@ test("result uploads reject unfinished runs, forged proofs, invalid images and o
   env.ENTRY_LIMIT.limit = async () => ({ success: false });
   assert.equal((await call(env, "/share", { token })).status, 429);
 });
+
+
+test("health detects an unapplied result sharing migration", async t => {
+  const { env, db } = setup(t);
+  db.exec("DROP TABLE result_shares");
+  const result = await call(env, "/healthz");
+  assert.equal(result.status, 503);
+  assert.match(result.error, /sharing database/);
+});
+
+test("copied campaign links are normalized in configuration and signed runs", async t => {
+  const { env } = setup(t);
+  env.CAMPAIGN_POST = "https://x.com/MEXC_SouthAsia/status/12345?s=46&t=tracking";
+  const config = await call(env, "/config");
+  assert.equal(config.status, 200);
+  assert.equal(config.post, "https://x.com/MEXC_SouthAsia/status/12345");
+  const run = await call(env, "/start", user);
+  assert.equal(run.status, 200);
+  assert.equal(JSON.parse(atob(run.token.split(".")[0])).post, config.post);
+});
+
+
+test("truncated uploads cannot permanently occupy an entry's result image", async t => {
+  const { env, db, token } = await completedEntry(t);
+  const image = pngFixture();
+  for (const truncated of [image.subarray(0, 45), image.subarray(0, -12)])
+    assert.equal((await call(env, "/share", {token, image:truncated.toString("base64")})).status, 400);
+  assert.equal(db.prepare("SELECT count(*) n FROM result_shares").get().n, 0);
+  assert.equal((await call(env, "/share", {token, image:image.toString("base64")})).status, 200);
+});

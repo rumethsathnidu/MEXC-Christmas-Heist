@@ -12,6 +12,7 @@
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:remote": "wrangler d1 migrations apply DB --remote",
     "check": "npm test && wrangler deploy --dry-run",
+    "predeploy": "npm run build && npm run db:remote",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

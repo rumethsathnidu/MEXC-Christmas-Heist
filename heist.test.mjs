@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { houses, start, step, near, phase, player, islands, land, free, islandDistance, islandWidth, islandBounds, fitIsland, getWorld, layoutForViewport } from "./public/world.mjs";
+import { campaignPost, houses, start, step, near, phase, player, islands, land, free, islandDistance, islandWidth, islandBounds, fitIsland, getWorld, layoutForViewport } from "./public/world.mjs";
 
 test("responsive layouts enlarge the island while keeping houses and controls in view", () => {
   for (const [width, height, padding, oldPadding, layout] of [
@@ -204,4 +204,12 @@ test("vertical island has a walkable central spawn and two enclosed water holes"
   assert.equal(holes.length, 2);
   assert.ok(holes.some(points => points.every(([, y]) => y < 0)));
   assert.ok(holes.some(points => points.every(([, y]) => y > 0)));
+});
+
+
+test("campaign copy links accept tracking parameters but reject unrelated hosts and accounts", () => {
+  for (const url of ["https://x.com/MEXC_SouthAsia/status/123?s=46&t=abc", " https://twitter.com/mexc_southasia/status/123/ "])
+    assert.equal(campaignPost(url), "https://x.com/MEXC_SouthAsia/status/123");
+  for (const url of [null, {}, "https://x.com.evil.test/MEXC_SouthAsia/status/123", "https://x.com/Other/status/123", "javascript:alert(1)", "https://user@x.com/MEXC_SouthAsia/status/123"])
+    assert.equal(campaignPost(url), undefined);
 });

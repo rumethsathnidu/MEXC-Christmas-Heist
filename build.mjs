@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { campaignPost } from "./public/world.mjs";
 const read = (p) => readFileSync("public/" + p, "utf8");
 const campaign = JSON.parse(readFileSync("campaign.json", "utf8"));
-if (!/^https:\/\/x\.com\/MEXC_SouthAsia\/status\/\d+$/i.test(campaign.post))
-  throw Error("Invalid campaign post URL");
+campaign.post = campaignPost(campaign.post);
+if (!campaign.post) throw Error("Invalid campaign post URL");
 const images = Object.fromEntries(
   readdirSync("public/art")
     .filter((n) => n.endsWith(".png"))

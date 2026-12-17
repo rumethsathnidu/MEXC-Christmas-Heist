@@ -1,6 +1,7 @@
 import campaign from "./campaign.json" with { type: "json" };
 import {
   houses,
+  campaignPost,
   worldVersion,
   player,
   start,
@@ -195,6 +196,22 @@ async function readBody(req, max) {
     return null;
   }
 }
+// Check PNG chunk boundaries before permanently saving the only image for a run.
+function completePNG(image) {
+  const view = new DataView(image.buffer, image.byteOffset, image.byteLength);
+  let offset = 33, hasPixels = false;
+  while (offset + 12 <= image.length) {
+    const length = view.getUint32(offset);
+    const end = offset + length + 12;
+    if (end > image.length) return false;
+    const type = String.fromCharCode(...image.subarray(offset + 4, offset + 8));
+    if (type === "IHDR") return false;
+    if (type === "IDAT" && length > 0) hasPixels = true;
+    if (type === "IEND") return length === 0 && end === image.length && hasPixels;
+    offset = end;
+  }
+  return false;
+}
 // Uploads require the private proof of a completed run. A retry reuses the
 // immutable image and opaque URL; the lucky number never grants upload access.
 async function shareResult(req, env) {
@@ -227,6 +244,7 @@ async function shareResult(req, env) {
   const view = new DataView(image.buffer);
   if (view.getUint32(16) !== 1280 || view.getUint32(20) !== 720)
     return error("Invalid result image dimensions.", 400);
+  if (!completePNG(image)) return error("Incomplete PNG image. Please retry.", 400);
   await env.DB.prepare("INSERT INTO result_shares(id,run_id,image,created) VALUES(?,?,?,?) ON CONFLICT(run_id) DO NOTHING RETURNING id")
     .bind(crypto.randomUUID(), run.id, image.buffer, Date.now()).first();
   const saved = await env.DB.prepare("SELECT id FROM result_shares WHERE run_id=?").bind(run.id).first();
@@ -296,8 +314,8 @@ export default {
       if (req.method !== (write ? "POST" : "GET"))
         return error("Method not allowed.", 405);
       const active = env.CAMPAIGN_ACTIVE === "true";
-      const post = env.CAMPAIGN_POST || campaign.post;
-      if (!/^https:\/\/x\.com\/MEXC_SouthAsia\/status\/\d+$/i.test(post))
+      const post = campaignPost(env.CAMPAIGN_POST || campaign.post);
+      if (!post)
         return error("Campaign link unavailable.", 503);
       if (
         active &&
@@ -308,8 +326,14 @@ export default {
       )
         return error("Campaign setup incomplete.", 503);
       if (path === "/healthz") {
-        if (active)
+        if (active) {
           await env.DB.prepare("SELECT number FROM entries LIMIT 1").first();
+          try {
+            await env.DB.prepare("SELECT id FROM result_shares LIMIT 1").first();
+          } catch {
+            return error("Image sharing database unavailable. Check database migrations.", 503);
+          }
+        }
         return response({ ok: true, active });
       }
       if (path === "/config")

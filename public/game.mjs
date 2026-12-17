@@ -1,5 +1,6 @@
 import {
   getWorld,
+  campaignPost,
   layoutForViewport,
   worldVersion,
   islands,
@@ -88,7 +89,7 @@ async function init() {
   ground = terrain();
   loading.hidden = true;
   previewDetails();
-  home();
+  if (!restoreResult()) home();
   requestAnimationFrame(frame);
 }
 function box(x, y, w, h, c) {
@@ -612,7 +613,7 @@ const fields = {
 const storageKey = "mexc-heist-preview-v1";
 let originalDetails, details;
 function validPost(url) {
-  return /^https:\/\/x\.com\/MEXC_SouthAsia\/status\/\d+$/i.test(url);
+  return !!campaignPost(url);
 }
 function previewDetails() {
   originalDetails = config.details;
@@ -643,7 +644,7 @@ function campaign(message = "") {
  </form>
  ${config.active ? "<small>Organizers verify eligibility before the draw.</small>" : ""}
  <small id="notice" role="status" hidden></small><button id="back">Back</button>`);
-  if (validPost(post)) $("postLink").href = post;
+  if (validPost(post)) $("postLink").href = campaignPost(post);
   else {
     $("postLink").textContent = "Campaign post unavailable";
     $("repost").disabled = true;
@@ -696,7 +697,7 @@ function editCampaign() {
     const next = {};
     for (const [k, label] of Object.entries(fields)) {
       const input = $("field-" + k);
-      next[k] = input.value.trim();
+      next[k] = k === "post" ? (campaignPost(input.value) || "") : input.value.trim();
       if (k === "post" ? !validPost(next[k]) : !next[k]) {
         $("problem").textContent =
           k === "post"
@@ -851,6 +852,7 @@ function playUI() {
 }
 async function begin() {
   const button = $("start");
+  if (button.disabled) return;
   button.disabled = true;
   try {
     let seed = 0;
@@ -990,6 +992,22 @@ function fail() {
   $("start").onclick = begin;
   $("back").onclick = home;
 }
+const resultStorageKey = "mexc-heist-result-v1";
+function restoreResult() {
+  if (!config.active) return false;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(resultStorageKey));
+    const p = player(saved?.profile?.name, saved?.profile?.handle);
+    if (!saved || !p || saved.post !== config.post ||
+        !Number.isInteger(saved.number) || saved.number < 100000 || saved.number > 999999 ||
+        typeof saved.proof !== "string" || !saved.proof || saved.proof.length > 2048) return false;
+    profile = p;
+    number = saved.number;
+    state = "result";
+    showResult(saved.proof);
+    return true;
+  } catch { return false; }
+}
 async function victory() {
   if (submission?.pending) return;
   state = "result";
@@ -1047,6 +1065,16 @@ async function victory() {
   log = [];
   token = undefined;
   submission = undefined;
+  if (config.active && resultProof) {
+    try {
+      sessionStorage.setItem(resultStorageKey, JSON.stringify({
+        number, proof: resultProof, profile, post: config.post,
+      }));
+    } catch { /* Sharing still works when browser storage is unavailable. */ }
+  }
+  showResult(resultProof);
+}
+function showResult(resultProof) {
   panel(`<div class="result-summary">
     <h1>Heist complete</h1>
     <small>${config.active ? "Your lucky number" : "Sample lucky number"}</small>

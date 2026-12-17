@@ -166,3 +166,15 @@ export function* replayChunks(log) {
   }
   if (batch.length) yield batch;
 }
+
+// X's copy-link action includes tracking parameters; store a stable post URL.
+export function campaignPost(value) {
+  if (typeof value !== "string") return;
+  try {
+    const url = new URL(value.trim());
+    const match = url.pathname.match(/^\/MEXC_SouthAsia\/status\/(\d+)\/?$/i);
+    if (url.protocol !== "https:" || url.username || url.password || url.port ||
+        !["x.com", "www.x.com", "twitter.com", "www.twitter.com"].includes(url.hostname) || !match) return;
+    return "https://x.com/MEXC_SouthAsia/status/" + match[1];
+  } catch {}
+}

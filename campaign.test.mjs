@@ -35,8 +35,18 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
       });
     return nodes.get(id);
   };
+  let menuHTML = "";
+  Object.defineProperty(get("menu"), "innerHTML", {
+    get: () => menuHTML,
+    set: value => {
+      menuHTML = value;
+      // Replacing a panel creates a new, enabled start button in the browser.
+      if (value.includes('id="start"')) get("start").disabled = false;
+    },
+  });
   const env = {
     testWorld,
+    URL,
     heistCampaign: JSON.parse(readFileSync("campaign.json", "utf8")),
     heistArt: Object.fromEntries(readdirSync("public/art")
       .filter(n => n.endsWith(".png"))
@@ -198,7 +208,7 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
  previewDetails()
  assert.equal(details.prize,"Updated demo")
  assert.ok(menu.innerHTML.includes('href="https://x.com/MEXC_SouthAsia"'))
- assert.equal($("postLink").href,"https://x.com/MEXC_SouthAsia/status/2132716036663484737")
+ assert.equal($("postLink").href,campaignPost(heistCampaign.post))
  assert.ok(!menu.innerHTML.includes('id="practice"'))
  assert.equal($("next").disabled,true)
  $("follow").checked=true
@@ -336,10 +346,11 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
  $("entry").onsubmit({preventDefault(){}})
  assert.equal(state,"guide")
  assert.equal(profile.handle,"winter")
- let attempts=0,part=0
+ let attempts=0,part=0,startRequests=0
  fetch=async (path,options)=>{
   const body=JSON.parse(options.body)
   if(path==="/start"){
+    startRequests++
     assert.equal(body.version,worldVersion)
     assert.ok(body.follow&&body.repost)
     return {ok:true,json:async()=>({token:"test",seed:53671})}
@@ -352,7 +363,8 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
   if(!attempts++)throw Error("Offline")
   return {ok:true,json:async()=>({number:456789})}
  }
- await $("start").onclick()
+ await Promise.all([$("start").onclick(),$("start").onclick()])
+ assert.equal(startRequests,1,"double clicks start only one signed mission")
  assert.equal(s.seed,53671)
  state="play"
  const route=run(s.seed),chunks=[...replayChunks(route)]
@@ -371,6 +383,7 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
  config.active=false
  canvas.clientWidth=1440;canvas.clientHeight=900
  viewPadding={paddingTop:"72px",paddingRight:"48px",paddingBottom:"80px",paddingLeft:"48px"}
+ guide()
  await begin()
  assert.equal(s.layout,"horizontal")
  assert.equal(village.layout,"horizontal")
@@ -384,11 +397,13 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
  mapView()
  for(const [key,n] of run(s.seed,s.layout))for(let i=0;i<n;i++){joy=key&15;action=!!(key&16);tick()}
  assert.equal(state,"won")
+ guide()
  await begin()
  assert.equal(s.layout,"vertical")
  assert.equal(village.layout,"vertical")
  assert.equal(s.done.length,0)
  document.hidden=true
+ guide()
  await begin()
  assert.equal(state,"map","a mission started in a hidden tab waits for resume")
  document.hidden=false
