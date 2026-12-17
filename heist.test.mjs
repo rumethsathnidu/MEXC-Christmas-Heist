@@ -213,3 +213,24 @@ test("campaign copy links accept tracking parameters but reject unrelated hosts 
   for (const url of [null, {}, "https://x.com.evil.test/MEXC_SouthAsia/status/123", "https://x.com/Other/status/123", "javascript:alert(1)", "https://user@x.com/MEXC_SouthAsia/status/123"])
     assert.equal(campaignPost(url), undefined);
 });
+
+test("indexed land matches original circles at fractional shoreline and cell boundaries", () => {
+  for (const layout of ["vertical", "horizontal"]) {
+    const w = getWorld(layout);
+    function check(x, y) {
+      const expected = w.islandPath.some(p => {
+        const dx = x - p.x, dy = y - p.y;
+        return dx * dx + dy * dy <= w.islandWidth ** 2;
+      });
+      assert.equal(w.land(x, y), expected, layout + " at " + x + "," + y);
+    }
+    for (const p of w.islandPath)
+      for (const r of [w.islandWidth - 1e-8, w.islandWidth, w.islandWidth + 1e-8])
+        for (let i = 0; i < 16; i++) {
+          const angle = i * Math.PI / 8;
+          check(p.x + r * Math.cos(angle), p.y + r * Math.sin(angle));
+        }
+    for (let x = -320; x <= 320; x += 16)
+      for (let y = -320; y <= 320; y += 16) check(x, y);
+  }
+});

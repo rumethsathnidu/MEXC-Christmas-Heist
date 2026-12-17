@@ -64,10 +64,36 @@ function createWorld(layout) {
       y: (b.top + b.bottom) / 2 + (bottom - top) / (2 * zoom),
     };
   }
+  // Index circles by cell. Only shoreline cells need exact distance checks.
+  const size = 16, radiusSquared = islandWidth ** 2;
+  const extent = Math.ceil((islandWidth + Math.max(...islandPath.map(
+    p => Math.max(Math.abs(p.x), Math.abs(p.y)),
+  ))) / size) + 1;
+  const stride = extent * 2, cells = new Array(stride * stride);
+  const reach = Math.ceil(islandWidth / size);
+  for (const p of islandPath) {
+    const x = Math.floor(p.x / size), y = Math.floor(p.y / size);
+    for (let j = y - reach; j <= y + reach; j++) {
+      for (let i = x - reach; i <= x + reach; i++) {
+        const index = (j + extent) * stride + i + extent;
+        if (cells[index] === true) continue;
+        const dx = Math.abs((i + 0.5) * size - p.x);
+        const dy = Math.abs((j + 0.5) * size - p.y);
+        // If the farthest corner is inside, the whole cell is land.
+        if ((dx + size / 2) ** 2 + (dy + size / 2) ** 2 < radiusSquared - 1e-9)
+          cells[index] = true;
+        else if (Math.max(0, dx - size / 2) ** 2 + Math.max(0, dy - size / 2) ** 2 <= radiusSquared + 1e-9)
+          (cells[index] ??= []).push(p);
+      }
+    }
+  }
   function islandAt(x, y) {
-    // Membership needs only one nearby sample, not the full nearest-point scan.
-    const radiusSquared = islandWidth * islandWidth;
-    for (const p of islandPath) {
+    const i = Math.floor(x / size) + extent, j = Math.floor(y / size) + extent;
+    if (i < 0 || i >= stride || j < 0 || j >= stride) return -1;
+    const cell = cells[j * stride + i];
+    if (cell === true) return 0;
+    if (!cell) return -1;
+    for (const p of cell) {
       const dx = x - p.x, dy = y - p.y;
       if (dx * dx + dy * dy <= radiusSquared) return 0;
     }
