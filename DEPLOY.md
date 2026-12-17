@@ -34,7 +34,7 @@ Paste a fresh secret from a password manager, or generate one locally with `open
 
 ## 3. Before enabling prizes
 
-Test a separate staging Worker with its own D1 database and secret in active mode. Check mobile touch input, retry, all six gifts, the X composer, downloaded PNG, duplicate handles and interrupted submissions. Monitor Worker CPU, request counts and D1 metrics with realistic traffic. A dry run cannot confirm runtime quotas or peak concurrency.
+Test a separate staging Worker with its own D1 database and secret in active mode. Check mobile touch input, retry, all six gifts, the single Share on X button, public result page and image, X link preview, duplicate handles and interrupted submissions. Monitor Worker CPU, request counts and D1 metrics with realistic traffic. A dry run cannot confirm runtime quotas or peak concurrency.
 
 After approval, change `CAMPAIGN_ACTIVE` in `wrangler.jsonc` to `"true"`, run `npm run check`, then `npm run deploy`. Verify that `/healthz` returns `active: true`. Use the same secret across deployments while runs are active. The optional `CAMPAIGN_POST` Worker variable overrides the project URL. Changing the X post, rotating the secret or closing the campaign interrupts submissions. To close, set the variable back to `"false"` and redeploy after allowing time for players to finish.
 
@@ -52,3 +52,17 @@ The six-house map changes the replay simulation. Players with an older page or u
 SELECT handle, name, number, datetime(created / 1000, 'unixepoch') AS completed_utc
 FROM entries ORDER BY created;
 ```
+
+
+## Enabling result image sharing
+
+Apply the additive `0002_result_shares.sql` migration before deploying the updated Worker and assets. The existing `DB`, `RUN_SECRET`, and `ENTRY_LIMIT` bindings are reused. `/share` and `/results/*` must remain in `assets.run_worker_first`, as configured in this version.
+
+```sh
+npm run db:remote
+npm run deploy
+```
+
+Complete a live mission on the public HTTPS URL. Click **Share on X** and check that the composer contains the participation message, assigned lucky number, and `/results/<opaque-id>` link. That page and its `/image.png` URL must be publicly fetchable without login or a bot challenge. Their HTML contains `twitter:card=summary_large_image` and absolute image URLs. X controls whether and when a preview is displayed; it is not a native photo attachment. Do not post unless you intend to publish the test result.
+
+Uploads are capped at 512 KiB, limited to one image per completed run, and use the existing request rate limit. Public reads are cached at each Cloudflare edge for up to 24 hours. Budget for database storage (up to roughly 512 MiB per 1,024 images, plus database overhead); move images to R2 if participation grows. Result pixels include the player's display name, handle, and lucky number. Sharing is initiated explicitly by the player. Public result links remain accessible when entry collection closes. Deleting a shared result requires deleting its `result_shares` row first; cached copies can remain for 24 hours and X may keep its own cached preview. Set a retention period before launch.

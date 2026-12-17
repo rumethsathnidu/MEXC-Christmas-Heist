@@ -6,7 +6,7 @@ The game uses Cloudflare Workers Static Assets, a Worker for the API, and one D1
 
 Open `Christmas-Heist.html` for a standalone demo. Choose **Accept the mission**, complete the two X steps and tick each box. In demo mode you can enter without a profile. In an active campaign the game collects your display name and X username before play.
 
-Move with WASD, arrow keys or the touch stick. Stand in the numbered circle and wait for dark windows and a green ring before pressing E or tapping Gift. Red means failure. M or Escape opens the map and pauses the game. Deliver all six gifts on one island to download the result card. Share on X opens the X composer with the result text. Download the card first and attach it in X. On devices that support file sharing, the separate Share image option sends the PNG and text to the app picker; the available apps and attachment handling depend on the device.
+Move with WASD, arrow keys or the touch stick. Stand in the numbered circle and wait for dark windows and a green ring before pressing E or tapping Gift. Red means failure. M or Escape opens the map and pauses the game. Deliver all six gifts on one island to see your winning image and a single **Share on X** button. In a live mission, the button uploads that image once, then redirects to X with the participation message, lucky number and a public result link. The link includes large-image preview metadata; X controls preview fetching and display. The standalone demo does not upload images and its share button explains that a hosted live mission is required.
 
 The six-house island fills the available space while reserving room for the HUD and touch controls. New missions use a vertical island on narrow or portrait screens and a horizontal island on wide landscape screens. Mobile Santa is larger for visibility. Each mission keeps its chosen layout when resized or rotated, so movement, house positions and replay verification remain consistent; the camera continues to fit the whole island.
 
@@ -31,3 +31,12 @@ The check rebuilds the standalone file, runs the tests, and performs an offline 
 - The original artwork is preserved in the workspace. The project archive includes ready-to-use game assets. Image generation is unnecessary for deployment.
 
 See [DEPLOY.md](DEPLOY.md) for D1 provisioning, signing keys, rollout and usage checks.
+
+
+## Result image previews
+
+The browser draws the winning screen at 1280×720 and uploads its PNG only when the player chooses **Share on X**. The Worker accepts uploads only with a completed run's signed proof, limits images to 512 KiB and stores one immutable image per entry in the existing D1 database. Repeated requests return the same opaque result URL. Public HTML and PNG responses are cached at the edge for a day; the private run proof is never included in the public URL or metadata.
+
+Apply `migrations/0002_result_shares.sql` before deploying this version (`npm run db:remote` for production, `npm run db:local` for local development). No new service binding or X API credentials are required. Images consume D1 storage and reads/writes; this is suited to a small trial, and larger campaigns should move image bytes to object storage. The uploaded pixels are player-supplied and are not independent proof of winning; the entry record is authoritative.
+
+A local or standalone URL cannot be fetched by X. To test the actual preview, finish a mission on the public HTTPS deployment, share it, and inspect the result link and its `/image.png` endpoint. The preview may not appear immediately in the composer. This flow does not attach a photo or publish a post automatically.

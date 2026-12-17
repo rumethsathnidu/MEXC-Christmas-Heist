@@ -195,10 +195,101 @@ async function readBody(req, max) {
     return null;
   }
 }
+// Uploads require the private proof of a completed run. A retry reuses the
+// immutable image and opaque URL; the lucky number never grants upload access.
+async function shareResult(req, env) {
+  if (req.method !== "POST") return error("Method not allowed.", 405);
+  if (!env.DB || !env.RUN_SECRET || !env.ENTRY_LIMIT)
+    return error("Result sharing is not configured.", 503);
+  if (!/^application\/json(?:;|$)/i.test(req.headers.get("content-type") || ""))
+    return error("Expected JSON.", 415);
+  if (!(await env.ENTRY_LIMIT.limit({ key: req.headers.get("CF-Connecting-IP") || "local" })).success)
+    return error("Please wait a minute and retry.", 429);
+  const data = await readBody(req, 704000);
+  if (data === undefined) return error("Result image is too large.", 413);
+  if (!data || typeof data !== "object") return error("Malformed request.", 400);
+  const run = await verify(await signingKey(env), data.token);
+  if (!run) return error("Invalid result proof.", 403);
+  const entry = await env.DB.prepare("SELECT number FROM entries WHERE run_id=? AND handle=?")
+    .bind(run.id, run.handle).first();
+  if (!entry) return error("Complete the mission before sharing.", 403);
+  const existing = await env.DB.prepare("SELECT id FROM result_shares WHERE run_id=?").bind(run.id).first();
+  if (existing) return response({ path: "/results/" + existing.id });
+  if (typeof data.image !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(data.image))
+    return error("Expected a PNG result image.", 400);
+  let image;
+  try { image = decode(data.image); } catch { return error("Invalid image.", 400); }
+  if (image.length > 524288) return error("Result image is too large.", 413);
+  // Accept only the fixed-size PNG produced by the winning screen.
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
+  if (image.length < 45 || !signature.every((byte, i) => image[i] === byte))
+    return error("Expected a PNG result image.", 400);
+  const view = new DataView(image.buffer);
+  if (view.getUint32(16) !== 1280 || view.getUint32(20) !== 720)
+    return error("Invalid result image dimensions.", 400);
+  await env.DB.prepare("INSERT INTO result_shares(id,run_id,image,created) VALUES(?,?,?,?) ON CONFLICT(run_id) DO NOTHING RETURNING id")
+    .bind(crypto.randomUUID(), run.id, image.buffer, Date.now()).first();
+  const saved = await env.DB.prepare("SELECT id FROM result_shares WHERE run_id=?").bind(run.id).first();
+  return response({ path: "/results/" + saved.id });
+}
+
+const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+async function publicResult(req, env, match) {
+  if (!["GET", "HEAD"].includes(req.method)) return error("Method not allowed.", 405);
+  const imageRequest = !!match[2];
+  const row = await env.DB.prepare(imageRequest
+    ? "SELECT image FROM result_shares WHERE id=?"
+    : "SELECT entries.number FROM result_shares JOIN entries ON entries.run_id=result_shares.run_id WHERE result_shares.id=?")
+    .bind(match[1]).first();
+  if (!row) return error("Result not found.", 404);
+  const headers = {
+    "cache-control": "public, max-age=86400",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+  };
+  if (imageRequest) {
+    headers["content-type"] = "image/png";
+    return new Response(req.method === "HEAD" ? null : new Uint8Array(row.image), { headers });
+  }
+  const url = escapeHTML(new URL("/results/" + match[1], req.url).href);
+  const title = "MEXC Christmas Heist · Lucky number #" + row.number;
+  const description = "I have successfully participated in MEXC Christmas Heist! My lucky number is #" + row.number + ".";
+  headers["content-type"] = "text/html; charset=utf-8";
+  headers["content-security-policy"] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title><link rel="canonical" href="${url}">
+<meta name="robots" content="noindex"><meta name="description" content="${description}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@MEXC_SouthAsia">
+<meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${description}">
+<meta name="twitter:image" content="${url}/image.png"><meta name="twitter:image:alt" content="Winning screen. Lucky number #${row.number}.">
+<meta property="og:type" content="website"><meta property="og:url" content="${url}">
+<meta property="og:title" content="${title}"><meta property="og:description" content="${description}">
+<meta property="og:image" content="${url}/image.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="720">
+<style>body{margin:0;background:#061528;color:#fff;font:18px system-ui;text-align:center}main{max-width:960px;margin:40px auto;padding:20px}img{width:100%;height:auto;border-radius:16px}a{display:inline-block;margin:24px;padding:14px 24px;background:#ffdf77;color:#061528;border-radius:8px}small{display:block;color:#b9c6d7}</style>
+</head><body><main><h1>Heist complete</h1><p>${description}</p><img src="${url}/image.png" width="1280" height="720" alt="Winning screen. Lucky number #${row.number}."><small>Subject to organizer verification.</small><a href="/">Play MEXC Christmas Heist</a></main></body></html>`;
+  return new Response(req.method === "HEAD" ? null : html, { headers });
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, context) {
     try {
       const path = new URL(req.url).pathname;
+      if (path === "/share") return await shareResult(req, env);
+      const result = path.match(/^\/results\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(\/image\.png)?$/);
+      if (result) {
+        const cache = globalThis.caches?.default;
+        const cacheKey = new Request(new URL(path, req.url));
+        if (req.method === "GET" && cache) {
+          const hit = await cache.match(cacheKey);
+          if (hit) return hit;
+        }
+        const res = await publicResult(req, env, result);
+        if (req.method === "GET" && res.ok && cache && context)
+          context.waitUntil(cache.put(cacheKey, res.clone()));
+        return res;
+      }
       if (!["/healthz", "/config", "/start", "/finish"].includes(path))
         return error("Not found.", 404);
       const write = path === "/start" || path === "/finish";

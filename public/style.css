@@ -584,3 +584,12 @@ textarea {
     font-size: 12px;
   }
 }
+
+.panel:has(#winning-screen) {
+  width: min(100%, 800px);
+}
+#winning-screen {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}

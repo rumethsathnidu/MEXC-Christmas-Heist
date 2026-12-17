@@ -5,69 +5,76 @@ import vm from "node:vm";
 
 const source = readFileSync("public/game.mjs", "utf8");
 const victory = source.slice(source.indexOf("async function victory()"), source.indexOf("function cardCanvas()"));
-async function resultScreen(navigator) {
-  const elements = Object.fromEntries(["save", "share", "share-image", "share-status", "back"].map(id => [id, {}]));
-  const downloads = [], opened = [];
+async function resultScreen({ active = true, upload } = {}) {
+  const elements = Object.fromEntries(["share", "share-status", "winning-screen"].map(id => [id, {}]));
+  const uploaded = [], navigations = [];
+  let html;
+  elements["winning-screen"].getContext = () => ({ drawImage() {} });
+  elements["winning-screen"].toDataURL = () => "data:image/png;base64,cGljdHVyZQ==";
   const context = vm.createContext({
-    navigator, File, Math, Error, Number, Promise,
+    Math, Error, Number, Promise, URL,
     submission: undefined, state: "won", number: null,
-    config: { active: false }, profile: null, village: { houses: Array(6) },
-    log: [], token: undefined, panel() {}, source() {}, home() {},
-    $: id => elements[id],
-    cardCanvas: () => ({ toBlob: callback => callback(new Blob(["result"], { type: "image/png" })) }),
-    downloadCard: file => downloads.push(file),
-    window: { open: (...args) => opened.push(args) },
+    config: { active }, profile: active ? { name: "Winter", handle: "winter" } : null,
+    village: { houses: Array(6) }, replayChunks: () => [[]],
+    log: [], token: "private-proof", panel(value) { html = value; },
+    $: id => elements[id], cardCanvas: () => ({}),
+    api: async (path, body) => {
+      if (path === "/finish") return { number: 456789 };
+      assert.equal(path, "/share");
+      uploaded.push(body);
+      return upload ? upload(body) : { path: "/results/12345678-1234-1234-1234-123456789012" };
+    },
+    location: { origin: "https://game.example", assign: url => navigations.push(url) },
   });
   await vm.runInContext(victory + "\nvictory()", context);
-  return { elements, downloads, opened };
+  return { elements, uploaded, navigations, html };
 }
 
-test("result sharing passes a prepared PNG and tweet text to the native share sheet", async () => {
-  let shared;
-  const ui = await resultScreen({ canShare: ({ files }) => files[0].type === "image/png", share: async data => { shared = data; } });
-  await ui.elements["share-image"].onclick();
-  assert.equal(shared.files[0].name, "MEXC-Christmas-Heist.png");
-  assert.match(shared.text, /6 gifts.*demo mode/);
-  assert.equal(ui.opened.length, 0);
-  assert.equal(ui.downloads.length, 0);
-  assert.equal(ui.elements["share-image"].disabled, false);
+test("single Share on X button uploads the visible winning image before redirecting", async () => {
+  const ui = await resultScreen();
+  assert.equal((ui.html.match(/<button\b/g) || []).length, 1);
+  assert.match(ui.html, /#456789/);
+  assert.equal(ui.uploaded.length, 0, "no public upload before the player chooses to share");
+  await ui.elements.share.onclick();
+  assert.equal(ui.uploaded[0].token, "private-proof");
+  assert.equal(ui.uploaded[0].image, "cGljdHVyZQ==");
+  const url = new URL(ui.navigations[0]);
+  assert.equal(url.origin, "https://x.com");
+  assert.match(url.searchParams.get("text"), /successfully participated.*lucky number is #456789/);
+  assert.equal(url.searchParams.get("url"), "https://game.example/results/12345678-1234-1234-1234-123456789012");
+  assert.ok(!url.href.includes("private-proof"));
+  await ui.elements.share.onclick();
+  assert.equal(ui.uploaded.length, 1, "returning to the page reuses the saved URL");
 });
 
-test("unsupported file sharing keeps download separate from the X composer", async () => {
-  const ui = await resultScreen({});
+test("upload failures stay on the result screen and the same button retries", async () => {
+  let attempts = 0;
+  const ui = await resultScreen({ upload: () => {
+    if (!attempts++) throw Error("Offline. Please retry.");
+    return { path: "/results/12345678-1234-1234-1234-123456789012" };
+  } });
   await ui.elements.share.onclick();
-  assert.equal(ui.downloads.length, 0);
-  assert.equal(ui.elements["share-image"].hidden, true);
-  await ui.elements.save.onclick();
-  assert.equal(ui.downloads.length, 1);
-  assert.match(new URL(ui.opened[0][0]).searchParams.get("text"), /#MEXCChristmasHeist/);
-  assert.match(ui.elements["share-status"].textContent, /Attach/);
+  assert.equal(ui.navigations.length, 0);
+  assert.match(ui.elements["share-status"].textContent, /Offline/);
+  assert.equal(ui.elements.share.disabled, false);
+  await ui.elements.share.onclick();
+  assert.equal(ui.navigations.length, 1);
 });
 
-for (const name of ["AbortError", "NotAllowedError"]) {
-  test(`native share ${name} does not unexpectedly open X or download`, async () => {
-    const ui = await resultScreen({ canShare: () => true, share: async () => { throw Object.assign(new Error(), { name }); } });
-    await ui.elements["share-image"].onclick();
-    assert.equal(ui.opened.length, 0);
-    assert.equal(ui.downloads.length, 0);
-    assert.equal(ui.elements["share-image"].disabled, false);
-    if (name === "NotAllowedError") {
-      await ui.elements.share.onclick();
-      assert.equal(ui.opened.length, 1);
-      assert.equal(ui.downloads.length, 0);
-      assert.equal(ui.elements["share-image"].hidden, true);
-    }
-  });
-}
-
-
-test("Share on X opens X directly even when native file sharing is supported", async () => {
-  let nativeCalls = 0;
-  const ui = await resultScreen({ canShare: () => true, share: async () => { nativeCalls++; } });
+test("rapid double clicks do not create concurrent uploads", async () => {
+  let resolve;
+  const ui = await resultScreen({ upload: () => new Promise(r => { resolve = r; }) });
+  const first = ui.elements.share.onclick();
   await ui.elements.share.onclick();
-  assert.equal(nativeCalls, 0);
-  assert.equal(ui.downloads.length, 0);
-  assert.equal(ui.opened.length, 1);
-  assert.equal(new URL(ui.opened[0][0]).origin, "https://x.com");
-  assert.match(new URL(ui.opened[0][0]).searchParams.get("text"), /6 gifts.*demo mode/);
+  assert.equal(ui.uploaded.length, 1);
+  resolve({ path: "/results/12345678-1234-1234-1234-123456789012" });
+  await first;
+  assert.equal(ui.navigations.length, 1);
+});
+
+test("demo results do not pretend to have a public image preview", async () => {
+  const ui = await resultScreen({ active: false });
+  assert.equal(ui.elements.share.disabled, true);
+  assert.match(ui.elements["share-status"].textContent, /demo result/);
+  assert.equal(ui.uploaded.length, 0);
 });

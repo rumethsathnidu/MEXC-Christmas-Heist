@@ -1,3 +1,4 @@
+import { deflateSync } from "node:zlib";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -6,7 +7,7 @@ import worker from "./worker.mjs";
 import { replayChunks, replayFrames, replayPairs, worldVersion } from "./public/world.mjs";
 import { run } from "./route-helper.mjs";
 
-const migration = readFileSync("migrations/0001_entries.sql", "utf8");
+const migration = readFileSync("migrations/0001_entries.sql", "utf8") + readFileSync("migrations/0002_result_shares.sql", "utf8");
 function setup(t) {
   const db = new DatabaseSync(":memory:");
   db.exec(migration);
@@ -18,7 +19,7 @@ function setup(t) {
         const stmt = db.prepare(sql);
         return {
           first: async () => stmt.get(),
-          bind: (...args) => ({ first: async () => stmt.get(...args) }),
+          bind: (...args) => ({ first: async () => stmt.get(...args.map(arg => arg instanceof ArrayBuffer ? new Uint8Array(arg) : arg)) }),
         };
       },
     },
@@ -180,4 +181,74 @@ test("chunking bounds work and preserves stationary waits", () => {
     for (const [, c] of batch) frames += c;
   }
   assert.equal(frames, 14400);
+});
+
+
+async function completedEntry(t) {
+  const { env, db } = setup(t);
+  const { token } = await call(env, "/start", user);
+  const run = JSON.parse(atob(token.split(".")[0]));
+  db.prepare("INSERT INTO entries(handle,name,number,run_id,created) VALUES(?,?,?,?,?)")
+    .run(run.handle, run.name, 456789, run.id, Date.now());
+  return { env, db, token };
+}
+// A real 1280x720 PNG generated as a compact fixture by the PNG encoder below.
+function pngFixture() {
+  const chunk = (type, data) => {
+    const content = Buffer.concat([Buffer.from(type), data]);
+    let crc = 0xffffffff;
+    for (const byte of content) {
+      crc ^= byte;
+      for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+    const out = Buffer.alloc(content.length + 8);
+    out.writeUInt32BE(data.length); content.copy(out, 4);
+    out.writeUInt32BE((crc ^ 0xffffffff) >>> 0, out.length - 4);
+    return out;
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1280); ihdr.writeUInt32BE(720, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]), chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(Buffer.alloc((1280 * 3 + 1) * 720))), chunk("IEND", Buffer.alloc(0))]);
+}
+
+test("verified results publish an immutable image and crawler-readable preview page", async t => {
+  const { env, db, token } = await completedEntry(t);
+  const image = pngFixture();
+  const body = { token, image: image.toString("base64") };
+  const [saved, retry] = await Promise.all([call(env, "/share", body), call(env, "/share", body)]);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved, retry);
+  assert.equal(db.prepare("SELECT count(*) n FROM result_shares").get().n, 1);
+  assert.deepEqual(await call(env, "/share", { token }), saved, "lost response is recoverable without re-uploading");
+  const page = await worker.fetch(new Request("https://game.example" + saved.path), env);
+  const html = await page.text();
+  assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  assert.ok(html.includes('content="https://game.example' + saved.path + '/image.png"'));
+  assert.match(html, /lucky number is #456789/);
+  assert.ok(!html.includes(token));
+  assert.ok(!html.includes("North"), "private profile fields are not exposed as page metadata");
+  assert.match(page.headers.get("cache-control"), /public/);
+  const img = await worker.fetch(new Request("https://game.example" + saved.path + "/image.png"), env);
+  assert.equal(img.headers.get("content-type"), "image/png");
+  assert.deepEqual(Buffer.from(await img.arrayBuffer()), image);
+  const head = await worker.fetch(new Request("https://game.example" + saved.path, { method: "HEAD" }), env);
+  assert.equal(head.status, 200); assert.equal(await head.text(), "");
+  env.CAMPAIGN_ACTIVE = "false";
+  assert.equal((await worker.fetch(new Request("https://game.example" + saved.path), env)).status, 200);
+});
+
+test("result uploads reject unfinished runs, forged proofs, invalid images and oversized bodies", async t => {
+  const { env, token } = await completedEntry(t);
+  const unfinished = await call(env, "/start", { ...user, handle: "Another" });
+  assert.equal((await call(env, "/share", { token: unfinished.token })).status, 403);
+  assert.equal((await call(env, "/share", { token: "bad" })).status, 403);
+  assert.equal((await call(env, "/share", { token, image: btoa("not a PNG") })).status, 400);
+  const image = pngFixture(); image.writeUInt32BE(99999, 16);
+  assert.equal((await call(env, "/share", { token, image: image.toString("base64") })).status, 400);
+  assert.equal((await call(env, "/share", { token, image: "A".repeat(704001) })).status, 413);
+  assert.equal((await call(env, "/share")).status, 405);
+  assert.equal((await worker.fetch(new Request("https://game.example/results/12345678-1234-1234-1234-123456789012"), env)).status, 404);
+  env.ENTRY_LIMIT.limit = async () => ({ success: false });
+  assert.equal((await call(env, "/share", { token })).status, 429);
 });

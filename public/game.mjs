@@ -994,6 +994,7 @@ async function victory() {
   if (submission?.pending) return;
   state = "result";
   number = null;
+  let resultProof;
   if (!config.active)
     number = "DEMO-" + (100000 + Math.floor(Math.random() * 900000));
   if (profile && config.active) {
@@ -1017,6 +1018,7 @@ async function victory() {
           submission.index++;
         } else {
           number = result.number;
+          resultProof = submission.proof;
           break;
         }
       }
@@ -1045,83 +1047,54 @@ async function victory() {
   log = [];
   token = undefined;
   submission = undefined;
-  panel(`<h1>Heist complete</h1><img width="73" src="${source("santa")}" alt=""><p>${village.houses.length} gifts delivered. Nobody saw a thing.</p>
-  <small>${config.active ? "Your lucky number" : "Sample lucky number"}</small>
-  <strong class="ticket">#${number}</strong>
-  ${profile ? '<p id="winner"></p>' : ""}
-  <small>${config.active ? "Subject to organizer verification." : "Demo only · No official entry or prize"}</small>
-  <button id="save">Download card</button><button id="share">Share on X</button>
-  <button id="share-image" hidden>Share image…</button>
-  <small id="share-status" role="status">Preparing your result image…</small>
-  <button id="back">Main menu</button>`);
-  if (profile) $("winner").textContent = profile.name + " · @" + profile.handle;
-  $("back").onclick = home;
-  const save = $("save"), share = $("share"), imageShare = $("share-image"), hint = $("share-status");
-  const text =
-    "I delivered all " + village.houses.length + " gifts in MEXC Christmas Heist" +
-    (config.active ? "! Lucky number #" + number : " demo mode!") +
-    " @MEXC_SouthAsia #MEXCChristmasHeist";
-  let file, canShareImage = false;
-  const fallbackHint = "Download your card, then choose Share on X and attach the image to your post.";
-  function openX() {
-    hint.textContent = "Attach your downloaded card in X. If you haven’t saved it yet, return here and choose Download card.";
-    window.open("https://x.com/intent/tweet?text=" + encodeURIComponent(text), "_blank", "noopener");
+  panel(`<canvas id="winning-screen" width="1280" height="720" role="img"
+    aria-label="Heist complete. ${village.houses.length} gifts delivered. ${config.active ? "Lucky number" : "Demo number"} #${number}."></canvas>
+  <button class="primary" id="share">Share on X</button>
+  <small id="share-status" role="status">Your winning image and lucky number will be shared through a public result link.</small>`);
+  const winningScreen = $("winning-screen");
+  winningScreen.getContext("2d").drawImage(cardCanvas(), 0, 0);
+  const share = $("share"), hint = $("share-status");
+  if (!config.active || !resultProof) {
+    share.disabled = true;
+    hint.textContent = "Image previews are available after completing a live mission on the hosted game. This is a demo result.";
+    return;
   }
-  async function prepareCard() {
-    save.disabled = imageShare.disabled = true;
+  const text = "I have successfully participated in MEXC Christmas Heist! 🎄 My lucky number is #" + number +
+    ". @MEXC_SouthAsia #MEXCChristmasHeist";
+  let resultURL;
+  share.onclick = async () => {
+    if (share.disabled) return;
+    share.disabled = true;
+    hint.textContent = "Preparing your post…";
     try {
-      const blob = await new Promise((resolve, reject) => {
-        cardCanvas().toBlob(blob => blob ? resolve(blob) : reject(Error("No image")), "image/png");
-      });
-      file = new File([blob], "MEXC-Christmas-Heist.png", { type: "image/png" });
-      try {
-        canShareImage = !!(navigator.share && navigator.canShare?.({ files: [file] }));
-      } catch {
-        canShareImage = false;
+      if (!resultURL) {
+        const image = winningScreen.toDataURL("image/png").split(",")[1];
+        const saved = await api("/share", { token: resultProof, image });
+        if (typeof saved.path !== "string" || !/^\/results\/[a-f0-9-]{36}$/.test(saved.path))
+          throw Error("Could not prepare the result link. Please retry.");
+        resultURL = new URL(saved.path, location.origin).href;
       }
-      imageShare.hidden = !canShareImage;
-      hint.textContent = canShareImage
-        ? "Share image opens your device’s app picker. Or download the card, choose Share on X, and attach it there."
-        : fallbackHint;
-      save.textContent = "Download card";
-    } catch {
-      hint.textContent = "Could not prepare your image. Retry the download or share the text on X.";
-      save.textContent = "Retry download";
+      const composer = new URL("https://x.com/intent/tweet");
+      composer.searchParams.set("text", text);
+      composer.searchParams.set("url", resultURL);
+      // Navigate this tab after the upload; asynchronous popups can be blocked.
+      location.assign(composer.href);
+      hint.textContent = "Opening X…";
+    } catch (e) {
+      hint.textContent = e.message || "Could not prepare your post. Please retry.";
     } finally {
-      save.disabled = imageShare.disabled = false;
-    }
-  }
-  save.onclick = async () => {
-    if (!file) await prepareCard();
-    if (file) downloadCard(file);
-  };
-  share.onclick = openX;
-  imageShare.onclick = async () => {
-    if (!canShareImage) return;
-    imageShare.disabled = true;
-    try {
-      // The image is ready before the click, preserving browser user activation.
-      await navigator.share({ files: [file], text });
-    } catch (error) {
-      if (error.name !== "AbortError") {
-        canShareImage = false;
-        imageShare.hidden = true;
-        hint.textContent = "Image sharing is unavailable. Download the card, then choose Share on X and attach it.";
-      }
-    } finally {
-      imageShare.disabled = false;
+      share.disabled = false;
     }
   };
-  await prepareCard();
 }
+
 function cardCanvas() {
   const c = document.createElement("canvas");
-  c.width = 3840;
-  c.height = 2160;
+  c.width = 1280;
+  c.height = 720;
   const prev = ctx;
   try {
     ctx = c.getContext("2d");
-    ctx.scale(3, 3);
     ctx.imageSmoothingEnabled = false;
     draw("dusk", 640, 720, 1280);
     draw("mexc-logo-horizontal-white-dark", 640, 86, 204);
@@ -1130,11 +1103,13 @@ function cardCanvas() {
     ctx.font = "bold 34px monospace";
     ctx.fillStyle = "white";
     ctx.textAlign = "center";
-    ctx.fillText(village.houses.length + " / " + village.houses.length + " GIFTS DELIVERED", 640, 355);
+    ctx.fillText("HEIST COMPLETE", 640, 355);
+    ctx.font = "bold 26px monospace";
+    ctx.fillText(village.houses.length + " / " + village.houses.length + " GIFTS DELIVERED", 640, 396);
     ctx.fillText(
       profile ? profile.name + " · @" + profile.handle : "DEMO RUN",
       640,
-      406,
+      438,
       1100,
     );
     ctx.fillStyle = "#ffdf77";
@@ -1142,22 +1117,18 @@ function cardCanvas() {
     ctx.fillText(
       config.active ? "LUCKY NUMBER #" + number : "DEMO ONLY · " + number,
       640,
-      479,
+      508,
     );
+    ctx.font = "22px monospace";
+    ctx.fillStyle = "white";
+    ctx.fillText(config.active ? "Subject to organizer verification." : "Demo only · No official entry or prize", 640, 552);
     for (const x of [125, 1155]) draw("tree", x, 655, 213);
-    santa(640, 675, 125);
+    santa(640, 700, 80);
     gift(552, 673);
   } finally {
     ctx = prev;
   }
   return c;
-}
-function downloadCard(blob) {
-  const a = document.createElement("a");
-  a.download = "MEXC-Christmas-Heist.png";
-  a.href = URL.createObjectURL(blob);
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 
 function setLabel(id, value) {

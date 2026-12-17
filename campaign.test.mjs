@@ -364,7 +364,9 @@ test(`${format} (autoplay ${autoplayBlocked ? "blocked" : "allowed"}): campaign,
  await Promise.all([$("retry").onclick(),$("retry").onclick()])
  assert.equal(attempts,2)
  assert.match(menu.innerHTML,/#456789/)
- assert.equal($("winner").textContent,"Winter · @winter")
+ assert.ok(!menu.innerHTML.includes('id="save"'))
+ assert.ok(!menu.innerHTML.includes('id="back"'))
+ assert.ok(menu.innerHTML.includes('id="winning-screen"'))
  // A new desktop mission selects the horizontal simulation and matching artwork.
  config.active=false
  canvas.clientWidth=1440;canvas.clientHeight=900
