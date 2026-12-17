@@ -1047,10 +1047,15 @@ async function victory() {
   log = [];
   token = undefined;
   submission = undefined;
-  panel(`<canvas id="winning-screen" width="1280" height="720" role="img"
+  panel(`<div class="result-summary">
+    <h1>Heist complete</h1>
+    <small>${config.active ? "Your lucky number" : "Sample lucky number"}</small>
+    <strong>#${number}</strong>
+    <p>${village.houses.length} gifts delivered. Nobody saw a thing.</p>
+  </div><canvas id="winning-screen" width="1280" height="720" role="img"
     aria-label="Heist complete. ${village.houses.length} gifts delivered. ${config.active ? "Lucky number" : "Demo number"} #${number}."></canvas>
   <button class="primary" id="share">Share on X</button>
-  <small id="share-status" role="status">Your winning image and lucky number will be shared through a public result link.</small>`);
+  <small id="share-status" role="status">Share your winning image and lucky number on X.</small>`);
   const winningScreen = $("winning-screen");
   winningScreen.getContext("2d").drawImage(cardCanvas(), 0, 0);
   const share = $("share"), hint = $("share-status");
@@ -1097,31 +1102,25 @@ function cardCanvas() {
     ctx = c.getContext("2d");
     ctx.imageSmoothingEnabled = false;
     draw("dusk", 640, 720, 1280);
-    draw("mexc-logo-horizontal-white-dark", 640, 86, 204);
-    draw("CHRISTMAS", 640, 203, 590);
-    draw("HEIST", 640, 300, 380);
-    ctx.font = "bold 34px monospace";
+    draw("mexc-logo-horizontal-white-dark", 640, 64, 180);
+    draw("CHRISTMAS", 640, 150, 440);
+    draw("HEIST", 640, 226, 280);
+    ctx.font = "bold 44px monospace";
     ctx.fillStyle = "white";
     ctx.textAlign = "center";
-    ctx.fillText("HEIST COMPLETE", 640, 355);
+    ctx.fillText("HEIST COMPLETE", 640, 296);
     ctx.font = "bold 26px monospace";
-    ctx.fillText(village.houses.length + " / " + village.houses.length + " GIFTS DELIVERED", 640, 396);
-    ctx.fillText(
-      profile ? profile.name + " · @" + profile.handle : "DEMO RUN",
-      640,
-      438,
-      1100,
-    );
+    ctx.fillText(village.houses.length + " / " + village.houses.length + " GIFTS DELIVERED", 640, 337);
     ctx.fillStyle = "#ffdf77";
-    ctx.font = "bold 48px monospace";
-    ctx.fillText(
-      config.active ? "LUCKY NUMBER #" + number : "DEMO ONLY · " + number,
-      640,
-      508,
-    );
-    ctx.font = "22px monospace";
+    ctx.font = "bold 30px monospace";
+    ctx.fillText(config.active ? "YOUR LUCKY NUMBER" : "SAMPLE LUCKY NUMBER", 640, 393);
+    ctx.font = config.active ? "bold 96px monospace" : "bold 64px monospace";
+    ctx.fillText("#" + number, 640, 490, 1100);
     ctx.fillStyle = "white";
-    ctx.fillText(config.active ? "Subject to organizer verification." : "Demo only · No official entry or prize", 640, 552);
+    ctx.font = "28px monospace";
+    ctx.fillText(profile ? profile.name + " · @" + profile.handle : "DEMO RUN", 640, 536, 1100);
+    ctx.font = "22px monospace";
+    ctx.fillText(config.active ? "Subject to organizer verification." : "Demo only · No official entry or prize", 640, 574);
     for (const x of [125, 1155]) draw("tree", x, 655, 213);
     santa(640, 700, 80);
     gift(552, 673);
