@@ -1,44 +1,95 @@
 # MEXC Christmas Heist
 
-The game uses Cloudflare Workers Static Assets, a Worker for the API, and one D1 database for completed entries. No persistent server, Docker image or local database is deployed. Node.js is used for development tools and tests.
+Guide Santa around Frostfall Island and deliver six gifts without getting caught. Play a practice round in your browser or [run the campaign locally](#run-locally). In an active campaign, a Cloudflare Worker verifies each successful run and records a unique six-digit lucky number in D1.
 
-## Preview
+## Play the demo
 
-Open `Christmas-Heist.html` for a standalone demo. Choose **Accept the mission**, complete the two X steps and tick each box. In demo mode you can enter without a profile. In an active campaign the game collects your display name and X username before play.
+Open [Christmas-Heist.html](Christmas-Heist.html) in a browser. The game and artwork are bundled in the file. Only the X links need internet access.
 
-Move with WASD, arrow keys or the touch stick. Stand in the numbered circle and wait for dark windows and a green ring before pressing E or tapping Gift. Red means failure. M or Escape opens the map and pauses the game. Deliver all six gifts on one island to see your winning image and a single **Share on X** button. In a live mission, the button uploads that image once, then redirects to X with the participation message, lucky number and a public result link. The link includes large-image preview metadata; X controls preview fetching and display. The standalone demo does not upload images and its share button explains that a hosted live mission is required.
+**For the latest campaign link**, run `npm run build` before opening or distributing the demo. The standalone file embeds a copy of [campaign.json](campaign.json) at build time.
 
-The six-house island fills the available space while reserving room for the HUD and touch controls. New missions use a vertical island on narrow or portrait screens and a horizontal island on wide landscape screens. Mobile Santa is larger for visibility. Each mission keeps its chosen layout when resized or rotated, so movement, house positions and replay verification remain consistent; the camera continues to fit the whole island.
+1. Choose **Accept the mission**. Follow [@MEXC_SouthAsia](https://x.com/MEXC_SouthAsia), like and repost the campaign post, then tick both boxes.
+2. Choose **Enter game** and **Start the heist**. Visit the six houses in any order.
+3. Stand in a numbered circle. Wait for **dark windows and a green ring** before delivering. You can safely wait on red, but delivering on red ends the run.
 
-## Development
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | WASD or arrow keys | Drag the stick |
+| Deliver a gift | E | Tap **Gift** |
+| Pause or resume | M or Esc | Tap **Map** or **Resume** |
 
-Use Node 22.13 or later and npm. Run these commands from the project directory.
+The map shows Santa in white and remaining deliveries in gold. Switching tabs pauses play. Rotating the screen resizes the island without moving the houses.
+
+Demo numbers start with `DEMO-`. The demo skips player registration, saves no entry and disables **Share on X**.
+
+## Run locally
+
+Use **Node.js 22.19.0 or later** to meet the pinned Wrangler version's minimum. Install dependencies from the project root with `npm ci`.
+
+### Preview the game with Wrangler
+
+The checked-in [wrangler.jsonc](wrangler.jsonc) enables entry collection. For a local demo, add this override to the Git-ignored `.dev.vars` file in the project root.
+
+```dotenv
+CAMPAIGN_ACTIVE="false"
+```
+
+Run `npm run dev` and open the URL Wrangler prints. Visit `/healthz` there to check for `{"ok":true,"active":false}`. Demo mode needs no signing secret or migrations. Opening `public/index.html` directly skips the Worker that serves `/config`.
+
+### Test entry collection
+
+Generate a local test secret with `openssl rand -hex 32`. Update `.dev.vars` with the following values, replacing the placeholder with the generated output.
+
+```dotenv
+CAMPAIGN_ACTIVE="true"
+RUN_SECRET="<generated value>"
+```
+
+Stop the dev server if it is running, then apply both migrations and restart it.
 
 ```sh
-npm ci
-npm run check
 npm run db:local
 npm run dev
 ```
 
-The check rebuilds the standalone file, runs the tests, and performs an offline Wrangler deployment dry run. The tests use an in-memory SQLite adapter for the D1 interface. Use Wrangler to verify actual bindings locally before launch. Only `public/` is exposed as static assets. Wrangler bundles `worker.mjs`, `campaign.json` and the shared game logic separately.
+Expect `{"ok":true,"active":true}` at `/healthz`. This checks both the `entries` and `result_shares` tables in local D1. If setup fails, check that `RUN_SECRET` has at least 32 characters and both migrations ran. Keep the test secret separate from production.
 
-## Settings
+## Configure a campaign
 
-- Edit `campaign.json` and rebuild the standalone file with `npm run build`. In demo mode, Shift + E on the title screen opens a local editor. Save preview affects only the current browser. Export JSON to replace the project file.
-- The public entry screen intentionally shows only the two participation steps. Publish the approved dates, terms and prizes on the linked X post. The sample values in the settings do not control campaign activation.
-- The standalone file always stays in demo mode. Local development inherits `CAMPAIGN_ACTIVE` from `wrangler.jsonc`, which currently enables entry collection. Put `CAMPAIGN_ACTIVE="false"` in an ignored `.dev.vars` file for a local demo; active mode also requires a local signing secret and database migrations.
-- The original artwork is preserved in the workspace. The project archive includes ready-to-use game assets. Image generation is unnecessary for deployment.
+- **Campaign post** — Set `post` in [campaign.json](campaign.json) to an HTTPS status link for `@MEXC_SouthAsia`. The game strips tracking parameters. The optional `CAMPAIGN_POST` Worker variable overrides the hosted link. Check the effective URL at `/config`.
+- **Dates and prizes** — Publish the approved terms, dates and prizes on the linked post. The entry screen shows the two X tasks. The other JSON fields are for preview and do not schedule entries or draw winners.
+- **Demo editor** — Press **Shift + E** on the demo title screen. **Save preview** applies changes in that browser. To update the project, use **Export JSON**, replace `campaign.json` and run `npm run build`.
+- **Opening and closing** — Set `CAMPAIGN_ACTIVE` to `"true"` to accept entries or `"false"` to close them. Closing entries, changing the post or rotating `RUN_SECRET` interrupts unfinished runs. Use a separate D1 database per campaign because handle uniqueness applies across the database.
 
-See [DEPLOY.md](DEPLOY.md) for D1 provisioning, signing keys, rollout and usage checks.
+## Live entries and sharing
 
+Players enter a display name of up to 30 characters and an X username of 1–15 letters, digits or underscores. A leading `@` is optional. Each handle can receive one entry, regardless of case. Organizers must verify account ownership and the X actions before awarding prizes.
 
-## Result image previews
+- **Start** — `POST /start` issues a signed run and a seed for the house lights. The one-hour deadline continues while the game is paused. Reloading loses unfinished progress.
+- **Finish** — After the sixth delivery, `POST /finish` replays the input log in batches. Only a completed run creates an entry. If **Entry pending** appears, choose **Retry** before leaving the page. Retrying the same run returns the same number.
+- **Return** — The browser saves completed results and the private proof in the tab's session storage when available. Refreshing that tab restores the result while the same campaign is active.
 
-The browser draws the winning screen at 1280×720 and uploads its PNG only when the player chooses **Share on X**. The Worker accepts uploads only with a completed run's signed proof, limits images to 512 KiB and stores one immutable image per entry in the existing D1 database. Repeated requests return the same opaque result URL. Public HTML and PNG responses are cached at the edge for a day; the private run proof is never included in the public URL or metadata.
+### Share a result
 
-`npm run deploy` rebuilds the standalone file and applies pending remote database migrations before publishing. For local development, apply migrations with `npm run db:local`. Direct `wrangler deploy` bypasses these npm prerequisites. No new service binding or X API credentials are required. Images consume D1 storage and reads/writes; this is suited to a small trial, and larger campaigns should move image bytes to object storage. The uploaded pixels are player-supplied and are not independent proof of winning; the entry record is authoritative.
+**Share on X** uploads the winning card through `POST /share` before opening the X composer. The card **publicly displays the player's name, handle and lucky number**, even if they cancel the post. The game never publishes to X automatically.
 
-A local or standalone URL cannot be fetched by X. To test the actual preview, finish a mission on the public HTTPS deployment, share it, and inspect the result link and its `/image.png` endpoint. The preview may not appear immediately in the composer. This flow does not attach a photo or publish a post automatically.
+D1 stores one immutable 1280 × 720 PNG per shared entry, up to 512 KiB. Retries reuse the same `/results/<id>` page and `/results/<id>/image.png`. These URLs remain public after entries close and can stay cached for 24 hours. The entry record is authoritative because the browser supplies the image.
 
-Completed live results are saved in the current tab's session storage so refreshing or returning from X restores the lucky number and share button. This retains the private run proof only in that browser session, never in the public result URL. Unfinished missions still restart on reload. Browsers that block session storage cannot restore completed results after a reload.
+To test a link preview, use a public HTTPS deployment and check that both URLs load without signing in. X controls when the preview appears. The composer receives a link, with no native photo attachment.
+
+## Development and deployment
+
+| Path | Purpose |
+| --- | --- |
+| [public/](public/) | Hosted HTML, CSS, browser game, artwork and static response headers |
+| [public/game.mjs](public/game.mjs) | Canvas rendering, audio, controls, submission and sharing |
+| [public/world.mjs](public/world.mjs) | Shared movement, collisions, light timing, layout and replay rules |
+| [worker.mjs](worker.mjs) | Configuration, health checks, signed runs, D1 writes and public results |
+| [migrations/](migrations/) | D1 schemas for entries and result images |
+| [build.mjs](build.mjs) | Inlines the game, styles, campaign settings and PNGs into the standalone HTML |
+
+Edit the source files and regenerate `Christmas-Heist.html` with `npm run build`. Bump `worldVersion` in `public/world.mjs` when a change makes old replays incompatible.
+
+Run `npm test` to rebuild the demo and test gameplay, controls, campaign flow, replay validation and result sharing. Worker tests use in-memory SQLite. Run `npm run check` to include a Wrangler deployment dry run.
+
+**Before deploying**, follow [DEPLOY.md](DEPLOY.md) to verify the Cloudflare account, existing database ID, bindings and production secret. `npm run deploy` rebuilds the demo, applies pending **remote** migrations with `npm run db:remote`, then deploys the Worker and `public/` assets. Running Wrangler directly bypasses those npm prerequisites.
